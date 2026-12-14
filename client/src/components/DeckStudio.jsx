@@ -93,11 +93,11 @@ export default function DeckStudio({ user }) {
   }
 
   return (
-    <div className="grid-2">
+    <div className="layout-split">
       <div className="card">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
-          <BookOpen size={20} color="#087e8b" />
-          <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Prompt Decks ({decks.length})</h2>
+          <BookOpen size={20} color="var(--primary)" />
+          <h2 style={{ margin: 0, fontSize: '1.25rem' }}>Prompt Decks ({decks.length})</h2>
         </div>
 
         <div style={{ display: 'grid', gap: 10 }}>
@@ -210,8 +210,8 @@ export default function DeckStudio({ user }) {
 
       <div className="card">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
-          <Plus size={20} color="#ec4899" />
-          <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Create Custom Deck</h2>
+          <Plus size={20} color="var(--primary)" />
+          <h2 style={{ margin: 0, fontSize: '1.25rem' }}>Create Custom Deck</h2>
         </div>
 
         {error && <div className="error-banner">{error}</div>}

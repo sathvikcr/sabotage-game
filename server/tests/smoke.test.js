@@ -196,6 +196,40 @@ async function run() {
     assert.strictEqual(me.status, 200);
     assert.strictEqual(me.data.user.username, 'smoke_agent');
     assert.strictEqual(me.data.user.bestAnswerStreak, 4);
+    assert.strictEqual(me.data.user.settings.bgColor, '#a9d9fa');
+
+    const savedSettings = await requestJson(
+      port,
+      'PATCH',
+      '/api/auth/settings',
+      { bgColor: '#e78d43' },
+      login.data.token
+    );
+    assert.strictEqual(savedSettings.status, 200);
+    assert.strictEqual(savedSettings.data.settings.bgColor, '#e78d43');
+
+    const badSettings = await requestJson(
+      port,
+      'PATCH',
+      '/api/auth/settings',
+      { bgColor: 'not-a-hex' },
+      login.data.token
+    );
+    assert.strictEqual(badSettings.status, 400);
+
+    const otherReg = await requestJson(port, 'POST', '/api/auth/register', {
+      username: 'other_agent',
+      password: 'password123'
+    });
+    assert.strictEqual(otherReg.status, 201);
+    assert.strictEqual(otherReg.data.user.settings.bgColor, '#a9d9fa');
+
+    const reLogin = await requestJson(port, 'POST', '/api/auth/login', {
+      username: 'smoke_agent',
+      password: 'Password123!'
+    });
+    assert.strictEqual(reLogin.status, 200);
+    assert.strictEqual(reLogin.data.user.settings.bgColor, '#e78d43');
 
     const leaderboard = await requestJson(port, 'GET', '/api/leaderboard');
     assert.strictEqual(leaderboard.status, 200);
@@ -207,6 +241,35 @@ async function run() {
       username: 'smoke_agent',
       bestAnswerStreak: 4
     });
+
+    const { SABOTEUR_CONSTRAINTS, validateConstraint } = require('../game/constraints');
+    for (const c of SABOTEUR_CONSTRAINTS) {
+      assert.ok(Array.isArray(c.botSamples) && c.botSamples.length >= 1, `Missing samples for ${c.id}`);
+      for (const sample of c.botSamples) {
+        const res = validateConstraint(c, sample);
+        assert.strictEqual(
+          res.valid,
+          true,
+          `Constraint "${c.id}" failed on its own sample "${sample}": ${res.reason}`
+        );
+      }
+    }
+    assert.strictEqual(validateConstraint({ id: 'time_ref' }, 'just plain text').valid, false);
+    assert.strictEqual(validateConstraint({ id: 'short_punch' }, 'one two three four five six').valid, false);
+    assert.strictEqual(validateConstraint({ id: 'plural_team_we' }, 'I blame our wifi').valid, false);
+    assert.strictEqual(validateConstraint({ id: 'quoted_words' }, 'no quotes here').valid, false);
+    assert.deepStrictEqual(validateConstraint({ id: 999, instruction: 'Custom rule' }, 'anything'), {
+      valid: true,
+      checkable: false,
+      reason: null
+    });
+
+    const deletedMe = await requestJson(port, 'DELETE', '/api/auth/me', null, login.data.token);
+    assert.strictEqual(deletedMe.status, 200);
+    assert.strictEqual(deletedMe.data.deleted, true);
+
+    const meAfterDelete = await requestJson(port, 'GET', '/api/auth/me', null, login.data.token);
+    assert.strictEqual(meAfterDelete.status, 401);
 
     console.log('All API & SQLite smoke tests passed!');
   } finally {

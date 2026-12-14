@@ -45,7 +45,7 @@ function requireAuth(req, res, next) {
   const user = queryOne(
     `SELECT id, username, title, games_played, wins, total_score,
             saboteur_rounds, saboteur_stealth_wins, correct_accusations,
-            total_accusations, best_answer_streak, created_at
+            total_accusations, best_answer_streak, settings_json, created_at
      FROM users WHERE id = ?`,
     [decoded.userId]
   );

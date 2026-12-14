@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Sparkles, UserPlus, LogIn } from 'lucide-react';
+import { UserPlus, LogIn } from 'lucide-react';
 import { apiRequest } from '../api';
 
 export default function AuthScreen({ onAuthSuccess }) {
@@ -29,17 +29,35 @@ export default function AuthScreen({ onAuthSuccess }) {
   }
 
   return (
-    <div style={{ maxWidth: 480, margin: '36px auto' }}>
-      <div style={{ textAlign: 'center', marginBottom: 24 }}>
-        <div className="pill pill-pink" style={{ marginBottom: 10 }}>
-          <Sparkles size={14} /> LIVE MULTIPLAYER PARTY GAME
+    <div className="auth-layout">
+      <div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+          <span className="brand-mark" />
+          <span className="mono" style={{ fontSize: '0.78rem', fontWeight: 700, letterSpacing: '0.08em', color: 'var(--nav-muted)' }}>
+            PARTY SOCIAL DEDUCTION
+          </span>
         </div>
-        <h1 style={{ margin: '6px 0', fontSize: '2.1rem', fontWeight: 800 }}>
+        <h1 style={{ margin: '0 0 12px', fontSize: '2.75rem', lineHeight: 1.05, fontWeight: 700, color: 'var(--nav-text)' }}>
           Sabotage
         </h1>
-        <p style={{ color: 'var(--muted)', margin: 0 }}>
-          Answer prompts, secretly sabotage friends, and expose the impostor.
+        <p style={{ color: 'var(--nav-muted)', fontSize: '1.05rem', lineHeight: 1.55, margin: '0 0 24px', maxWidth: 420 }}>
+          Answer the prompt, slip past the secret rule, tamper with a friend&apos;s answer, and spot the Saboteur before voting ends.
         </p>
+
+        <div style={{ display: 'grid', gap: 10, maxWidth: 410 }}>
+          <div className="player-chip" style={{ justifyContent: 'flex-start', background: 'rgba(255, 251, 246, 0.72)' }}>
+            <span className="player-number-badge">01</span>
+            <span style={{ fontSize: '0.9rem' }}>Everyone answers the same prompt (3–10 players)</span>
+          </div>
+          <div className="player-chip" style={{ justifyContent: 'flex-start', background: 'rgba(255, 251, 246, 0.72)' }}>
+            <span className="player-number-badge">02</span>
+            <span style={{ fontSize: '0.9rem' }}>One secret Saboteur alters someone else&apos;s text</span>
+          </div>
+          <div className="player-chip" style={{ justifyContent: 'flex-start', background: 'rgba(255, 251, 246, 0.72)' }}>
+            <span className="player-number-badge">03</span>
+            <span style={{ fontSize: '0.9rem' }}>Vote for the funniest reply and catch the impostor</span>
+          </div>
+        </div>
       </div>
 
       <div className="card">

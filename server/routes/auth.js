@@ -5,6 +5,29 @@ const { signToken, requireAuth } = require('../middleware/auth');
 
 const router = express.Router();
 
+const DEFAULT_SETTINGS = {
+  bgColor: '#a9d9fa'
+};
+
+function parseUserSettings(raw) {
+  let parsed = {};
+  if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const obj = JSON.parse(raw);
+      if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+        parsed = obj;
+      }
+    } catch {
+      parsed = {};
+    }
+  }
+  const bgColor =
+    typeof parsed.bgColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(parsed.bgColor)
+      ? parsed.bgColor.toLowerCase()
+      : DEFAULT_SETTINGS.bgColor;
+  return { ...DEFAULT_SETTINGS, ...parsed, bgColor };
+}
+
 /**
  * Format safe public user profile (never includes password_hash or password_salt).
  */
@@ -26,6 +49,7 @@ function formatUserProfile(row) {
     totalAccusations: row.total_accusations,
     bestAnswerStreak: row.best_answer_streak || 0,
     detectionAccuracy,
+    settings: parseUserSettings(row.settings_json),
     createdAt: row.created_at
   };
 }
@@ -64,7 +88,7 @@ router.post('/register', async (req, res) => {
     const created = queryOne(
       `SELECT id, username, title, games_played, wins, total_score,
               saboteur_rounds, saboteur_stealth_wins, correct_accusations,
-              total_accusations, best_answer_streak, created_at
+              total_accusations, best_answer_streak, settings_json, created_at
        FROM users WHERE id = ?`,
       [result.lastInsertRowid]
     );
@@ -127,6 +151,47 @@ router.get('/me', requireAuth, (req, res) => {
     user: formatUserProfile(req.user),
     recentMatches
   });
+});
+
+// PATCH /api/auth/settings - save per-account UI/game settings
+router.patch('/settings', requireAuth, (req, res) => {
+  const current = parseUserSettings(req.user.settings_json);
+  const next = { ...current };
+
+  if (req.body && req.body.bgColor !== undefined) {
+    const rawColor = typeof req.body.bgColor === 'string' ? req.body.bgColor.trim() : '';
+    if (!/^#[0-9a-fA-F]{6}$/.test(rawColor)) {
+      return res.status(400).json({ error: 'Background color must be a valid hex color (e.g. #a9d9fa).' });
+    }
+    next.bgColor = rawColor.toLowerCase();
+  }
+
+  const serialized = JSON.stringify(next);
+  runSql('UPDATE users SET settings_json = ? WHERE id = ?', [serialized, req.user.id]);
+  const updated = queryOne(
+    `SELECT id, username, title, games_played, wins, total_score,
+            saboteur_rounds, saboteur_stealth_wins, correct_accusations,
+            total_accusations, best_answer_streak, settings_json, created_at
+     FROM users WHERE id = ?`,
+    [req.user.id]
+  );
+
+  const profile = formatUserProfile(updated);
+  return res.json({
+    user: profile,
+    settings: profile.settings
+  });
+});
+
+// DELETE /api/auth/me - permanently delete the signed-in user's account
+router.delete('/me', requireAuth, (req, res) => {
+  try {
+    runSql('DELETE FROM users WHERE id = ?', [req.user.id]);
+    return res.json({ deleted: true });
+  } catch (err) {
+    console.error('Delete account error:', err);
+    return res.status(500).json({ error: 'Failed to delete account.' });
+  }
 });
 
 module.exports = router;

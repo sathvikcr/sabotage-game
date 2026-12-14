@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Gamepad2, BookOpen, Trophy, User, LogOut } from 'lucide-react';
+import { Gamepad2, BookOpen, Trophy, User, LogOut, Settings } from 'lucide-react';
 import {
   apiRequest,
   createGameSocket,
@@ -10,6 +10,10 @@ import AuthScreen from './components/AuthScreen';
 import GameArena from './components/GameArena';
 import DeckStudio from './components/DeckStudio';
 import LeaderboardAndDb from './components/LeaderboardAndDb';
+import SettingsPage, {
+  DEFAULT_BG_COLOR,
+  applyBackgroundColor
+} from './components/SettingsPage';
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -17,6 +21,26 @@ export default function App() {
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [socket, setSocket] = useState(null);
   const [tab, setTab] = useState('play');
+
+  const bgColor = (user && user.settings && user.settings.bgColor) || DEFAULT_BG_COLOR;
+
+  useEffect(() => {
+    applyBackgroundColor(bgColor);
+  }, [bgColor]);
+
+  async function handleSaveSettings(nextSettings) {
+    if (nextSettings && nextSettings.bgColor) {
+      applyBackgroundColor(nextSettings.bgColor);
+    }
+    const data = await apiRequest('/api/auth/settings', {
+      method: 'PATCH',
+      body: JSON.stringify(nextSettings)
+    });
+    if (data && data.user) {
+      setUser(data.user);
+    }
+    return data;
+  }
 
   const refreshProfile = useCallback(async () => {
     try {
@@ -58,13 +82,17 @@ export default function App() {
   function handleAuthSuccess(token, loggedInUser) {
     setStoredToken(token);
     setUser(loggedInUser);
+    setTab('play');
+    refreshProfile();
   }
 
   function handleLogout() {
     if (socket) socket.disconnect();
     setStoredToken(null);
     setUser(null);
+    setProfileMatches([]);
     setSocket(null);
+    setTab('play');
   }
 
   if (checkingAuth) {
@@ -87,14 +115,18 @@ export default function App() {
     <div className="app-shell">
       <nav className="navbar">
         <div className="brand">
-          <span className="brand-badge">Sabotage</span>
+          <span className="brand-mark" />
+          <span className="brand-title">Sabotage</span>
         </div>
 
         <div className="nav-tabs">
           <button
             type="button"
             className={`nav-btn ${tab === 'play' ? 'active' : ''}`}
-            onClick={() => setTab('play')}
+            onClick={() => {
+              refreshProfile();
+              setTab('play');
+            }}
           >
             <Gamepad2 size={16} /> Play Live
           </button>
@@ -114,14 +146,23 @@ export default function App() {
           </button>
           <button
             type="button"
-            className={`nav-btn ${tab === 'profile' ? 'active' : ''}`}
-            onClick={() => {
-              refreshProfile();
-              setTab('profile');
+            className={`nav-btn ${tab === 'settings' ? 'active' : ''}`}
+            onClick={() => setTab('settings')}
+          >
+            <Settings size={16} /> Settings
+          </button>
+          <span
+            className="pill"
+            style={{
+              background: 'var(--surface)',
+              borderColor: 'var(--border)',
+              color: 'var(--text)',
+              padding: '6px 11px',
+              fontSize: '0.84rem'
             }}
           >
-            <User size={16} /> {user.username}
-          </button>
+            <User size={14} /> {user.username}
+          </span>
           <button type="button" className="nav-btn" onClick={handleLogout} title="Log out">
             <LogOut size={16} />
           </button>
@@ -132,6 +173,7 @@ export default function App() {
         <GameArena
           socket={socket}
           user={user}
+          profileMatches={profileMatches}
           onMatchFinished={refreshProfile}
         />
       )}
@@ -140,84 +182,13 @@ export default function App() {
 
       {tab === 'leaderboard' && <LeaderboardAndDb />}
 
-      {tab === 'profile' && (
-        <div className="grid-2">
-          <div className="card">
-            <div style={{ marginBottom: 16 }}>
-              <h2 style={{ margin: 0 }}>{user.username}</h2>
-            </div>
-
-            <div className="grid-2" style={{ gap: 10 }}>
-              <div className="player-chip">
-                <span>Games Played</span>
-                <strong className="mono">{user.gamesPlayed}</strong>
-              </div>
-              <div className="player-chip">
-                <span>Lifetime Wins</span>
-                <strong className="mono">{user.wins}</strong>
-              </div>
-              <div className="player-chip">
-                <span>Total Score</span>
-                <strong className="mono">{user.totalScore}</strong>
-              </div>
-              <div className="player-chip">
-                <span>Detection Accuracy</span>
-                <strong className="mono">{user.detectionAccuracy}%</strong>
-              </div>
-              <div className="player-chip">
-                <span>Saboteur Rounds</span>
-                <strong className="mono">{user.saboteurRounds}</strong>
-              </div>
-              <div className="player-chip">
-                <span>Stealth Wins</span>
-                <strong className="mono">{user.saboteurStealthWins}</strong>
-              </div>
-              <div className="player-chip">
-                <span>Best Answer Streak</span>
-                <strong className="mono">{user.bestAnswerStreak}</strong>
-              </div>
-            </div>
-          </div>
-
-          <div className="card">
-            <h3 style={{ margin: '0 0 12px' }}>Your Recent Match History</h3>
-            <div className="table-scroll">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Room</th>
-                    <th>Deck</th>
-                    <th>Score</th>
-                    <th>Result</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {profileMatches.map((m) => (
-                    <tr key={m.id}>
-                      <td className="mono">{m.room_code}</td>
-                      <td>{m.deck_title}</td>
-                      <td className="mono">{m.score}</td>
-                      <td>
-                        {m.is_winner ? (
-                          <span className="pill pill-green">WIN</span>
-                        ) : (
-                          <span className="pill">Played</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                  {profileMatches.length === 0 && (
-                    <tr>
-                      <td colSpan={4} style={{ color: 'var(--muted)' }}>
-                        No matches played yet.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+      {tab === 'settings' && (
+        <SettingsPage
+          user={user}
+          bgColor={bgColor}
+          onSaveSettings={handleSaveSettings}
+          onAccountDeleted={handleLogout}
+        />
       )}
     </div>
   );
