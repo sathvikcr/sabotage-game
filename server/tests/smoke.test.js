@@ -2,6 +2,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
+const initSqlJs = require('sql.js');
 
 const testDbPath = path.join(__dirname, 'test-smoke.db');
 if (fs.existsSync(testDbPath)) {
@@ -12,6 +13,7 @@ process.env.JWT_SECRET = 'smoke-test-secret';
 
 const { createApp } = require('../index');
 const { updateBestAnswerStreaks } = require('../game/streaks');
+const { runSql } = require('../db');
 
 function testBestAnswerStreaks() {
   const players = [
@@ -69,8 +71,34 @@ function requestJson(port, method, urlPath, body, token) {
   });
 }
 
+async function createLegacyDatabase() {
+  const SQL = await initSqlJs();
+  const legacyDb = new SQL.Database();
+  legacyDb.run(`
+    CREATE TABLE users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      username TEXT UNIQUE NOT NULL COLLATE NOCASE,
+      password_salt TEXT NOT NULL,
+      password_hash TEXT NOT NULL,
+      avatar TEXT NOT NULL DEFAULT '',
+      title TEXT NOT NULL DEFAULT 'Rookie Agent',
+      games_played INTEGER NOT NULL DEFAULT 0,
+      wins INTEGER NOT NULL DEFAULT 0,
+      total_score INTEGER NOT NULL DEFAULT 0,
+      saboteur_rounds INTEGER NOT NULL DEFAULT 0,
+      saboteur_stealth_wins INTEGER NOT NULL DEFAULT 0,
+      correct_accusations INTEGER NOT NULL DEFAULT 0,
+      total_accusations INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    )
+  `);
+  fs.writeFileSync(testDbPath, Buffer.from(legacyDb.export()));
+  legacyDb.close();
+}
+
 async function run() {
   testBestAnswerStreaks();
+  await createLegacyDatabase();
   const { server } = await createApp();
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();
@@ -87,6 +115,7 @@ async function run() {
     assert.strictEqual(reg.status, 201);
     assert.ok(reg.data.token);
     assert.strictEqual(reg.data.user.username, 'smoke_agent');
+    assert.strictEqual(reg.data.user.bestAnswerStreak, 0);
 
     const login = await requestJson(port, 'POST', '/api/auth/login', {
       username: 'smoke_agent',
@@ -162,14 +191,22 @@ async function run() {
     assert.strictEqual(customDelete.status, 200);
     assert.strictEqual(customDelete.data.deleted, true);
 
+    runSql('UPDATE users SET best_answer_streak = ? WHERE id = ?', [4, reg.data.user.id]);
     const me = await requestJson(port, 'GET', '/api/auth/me', null, login.data.token);
     assert.strictEqual(me.status, 200);
     assert.strictEqual(me.data.user.username, 'smoke_agent');
+    assert.strictEqual(me.data.user.bestAnswerStreak, 4);
 
     const leaderboard = await requestJson(port, 'GET', '/api/leaderboard');
     assert.strictEqual(leaderboard.status, 200);
-    assert.ok(leaderboard.data.players.some((u) => u.username === 'smoke_agent'));
+    const smokePlayer = leaderboard.data.players.find((u) => u.username === 'smoke_agent');
+    assert.ok(smokePlayer);
+    assert.strictEqual(smokePlayer.bestAnswerStreak, 4);
     assert.ok(leaderboard.data.awards);
+    assert.deepStrictEqual(leaderboard.data.awards.streakChampion, {
+      username: 'smoke_agent',
+      bestAnswerStreak: 4
+    });
 
     console.log('All API & SQLite smoke tests passed!');
   } finally {

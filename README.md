@@ -1,11 +1,11 @@
 # Prompt & Sabotage — Real-Time Multiplayer Party Game
 
-A full-stack real-time multiplayer browser game built for **live Zoom demos** and the Final Project rubric. Players join 4-letter rooms on laptops or phones, answer text prompts or draw on an HTML5 Canvas, secretly sabotage one submission each round, vote on the funniest answer, and expose the Saboteur.
+A full-stack real-time multiplayer browser game built for **live Zoom demos** and the Final Project rubric. Players join 4-letter rooms on laptops or phones, answer text prompts, secretly sabotage one submission each round, vote on the funniest answer, and expose the Saboteur.
 
-Consecutive rounds with the most Best Answer votes build a **Hot Streak**. Tied top answers all count; a round without Best Answer votes resets the streak. Each win after the first adds a 50-point bonus, and the match podium shows each player's longest streak.
+Consecutive rounds with the most Best Answer votes build a **Hot Streak**. Tied top answers all count; a round without Best Answer votes resets the streak. Each win after the first adds a 50-point bonus. The match podium shows each player's longest streak, which is also saved to their profile and the global leaderboard.
 
 ## Tech Stack
-- **Frontend:** React + Vite + HTML5 Canvas + `socket.io-client` (`client/`)
+- **Frontend:** React + Vite + `socket.io-client` (`client/`)
 - **Backend:** Node.js + Express + Socket.IO (`server/`)
 - **Database:** SQLite via `sql.js` persisted to `data/prompt_sabotage.db`
 - **Auth:** Salted & hashed passwords using `bcryptjs` (`password_salt` + `password_hash`) and JWT sessions for both REST and WebSockets
@@ -17,7 +17,6 @@ prompt-sabotage/
 │   ├── src/
 │   │   ├── components/
 │   │   │   ├── AuthScreen.jsx
-│   │   │   ├── CanvasPad.jsx
 │   │   │   ├── DeckStudio.jsx
 │   │   │   ├── GameArena.jsx
 │   │   │   └── LeaderboardAndDb.jsx
@@ -34,6 +33,7 @@ prompt-sabotage/
 │   │   ├── decks.js         # /api/decks CRUD
 │   │   └── leaderboard.js   # /api/leaderboard & /db-inspector
 │   ├── game/engine.js       # Real-time Socket.IO room & round state machine
+│   ├── game/streaks.js      # Best Answer streak progression and round bonuses
 │   └── tests/smoke.test.js  # API & DB smoke test
 ├── render.yaml              # 1-click Render Web Service blueprint
 ├── Dockerfile               # Optional container deploy (Fly.io / Railway)
@@ -72,6 +72,6 @@ Do **not** use Vercel Serverless Functions because they drop persistent WebSocke
 
 ## Zoom Demo Checklist (Dec 14 @ 6:30 PM)
 1. Open the live hosted URL on screen share and log in.
-2. Click **Create Game Room** -> share the `/?room=XXXX` invite link in Zoom chat (or add **Practice Bots** to test with fewer players).
-3. Play a 2-round match showing **Text Prompts**, **HTML5 Canvas Drawing**, **Secret Sabotage**, **Before vs. After Reveal**, and **Final Podium**.
+2. Click **Create Game Room** -> read the 4-letter room code aloud or paste it into Zoom chat. Players enter it under **Join with a Room Code**. Add **Practice Bots** to fill the room if needed.
+3. Play a 2-round match showing **Text Prompts**, **Secret Sabotage**, **Before vs. After Reveal**, **Hot Streak scoring**, and the **Final Podium**.
 4. Click the **Leaderboard & DB** tab -> **Live SQLite DB Inspector** to show the professor the `users` table (`password_salt`, `password_hash`, updated `wins`, `total_score`), `decks`, and `matches` live right after the match!

@@ -24,6 +24,7 @@ function formatUserProfile(row) {
     saboteurStealthWins: row.saboteur_stealth_wins,
     correctAccusations: row.correct_accusations,
     totalAccusations: row.total_accusations,
+    bestAnswerStreak: row.best_answer_streak || 0,
     detectionAccuracy,
     createdAt: row.created_at
   };
@@ -63,7 +64,7 @@ router.post('/register', async (req, res) => {
     const created = queryOne(
       `SELECT id, username, title, games_played, wins, total_score,
               saboteur_rounds, saboteur_stealth_wins, correct_accusations,
-              total_accusations, created_at
+              total_accusations, best_answer_streak, created_at
        FROM users WHERE id = ?`,
       [result.lastInsertRowid]
     );

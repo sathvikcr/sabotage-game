@@ -2,8 +2,6 @@ import React, { useEffect, useState } from 'react';
 import {
   Users,
   Play,
-  Copy,
-  Check,
   Bot,
   Trash2,
   Zap,
@@ -18,14 +16,13 @@ import {
 } from 'lucide-react';
 import { apiRequest } from '../api';
 
-export default function GameArena({ socket, user, initialRoomCode, onMatchFinished }) {
+export default function GameArena({ socket, user, onMatchFinished }) {
   const [room, setRoom] = useState(null);
   const [timeLeft, setTimeLeft] = useState(0);
   const [decks, setDecks] = useState([]);
-  const [joinCode, setJoinCode] = useState(initialRoomCode || '');
+  const [joinCode, setJoinCode] = useState('');
   const [createDeckId, setCreateDeckId] = useState('');
   const [error, setError] = useState('');
-  const [copied, setCopied] = useState(false);
 
   // Submitting state
   const [textAnswer, setTextAnswer] = useState('');
@@ -105,14 +102,6 @@ export default function GameArena({ socket, user, initialRoomCode, onMatchFinish
     });
   }
 
-  function copyInviteLink() {
-    if (!room) return;
-    const url = `${window.location.origin}/?room=${room.code}`;
-    navigator.clipboard.writeText(url);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
-  }
-
   // Landing View: Create or Join a Room
   if (!room) {
     return (
@@ -120,7 +109,7 @@ export default function GameArena({ socket, user, initialRoomCode, onMatchFinish
         <div className="card">
           <h2 style={{ margin: '0 0 8px' }}>Host a Live Match</h2>
           <p style={{ color: 'var(--muted)', fontSize: '0.92rem', marginTop: 0 }}>
-            Create a 4-letter room code and share the invite URL with players!
+            Create a room, then share its 4-letter code with your players.
           </p>
 
           {error && <div className="error-banner">{error}</div>}
@@ -150,9 +139,9 @@ export default function GameArena({ socket, user, initialRoomCode, onMatchFinish
         </div>
 
         <div className="card">
-          <h2 style={{ margin: '0 0 8px' }}>Join via 4-Letter Code</h2>
+          <h2 style={{ margin: '0 0 8px' }}>Join with a Room Code</h2>
           <p style={{ color: 'var(--muted)', fontSize: '0.92rem', marginTop: 0 }}>
-            Got a code from the host? Enter it below to enter the lobby.
+            Ask the host for the 4-letter code shown in their lobby, then enter it here.
           </p>
 
           <form onSubmit={handleJoinRoom} style={{ display: 'grid', gap: 12 }}>
@@ -244,11 +233,8 @@ export default function GameArena({ socket, user, initialRoomCode, onMatchFinish
           <div className="card">
             <div style={{ textAlign: 'center', marginBottom: 16 }}>
               <div className="room-code-box">{room.code}</div>
-              <div style={{ marginTop: 12 }}>
-                <button type="button" className="btn btn-secondary" onClick={copyInviteLink}>
-                  {copied ? <Check size={16} color="#34d399" /> : <Copy size={16} />}
-                  {copied ? 'Invite Link Copied!' : 'Copy Direct Invite Link'}
-                </button>
+              <div style={{ marginTop: 8, color: 'var(--muted)', fontSize: '0.9rem' }}>
+                Share this code with players so they can join your room.
               </div>
             </div>
 

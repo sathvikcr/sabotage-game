@@ -879,7 +879,8 @@ function registerGameEngine(io) {
                      saboteur_rounds = saboteur_rounds + ?,
                      saboteur_stealth_wins = saboteur_stealth_wins + ?,
                      correct_accusations = correct_accusations + ?,
-                     total_accusations = total_accusations + ?
+                     total_accusations = total_accusations + ?,
+                     best_answer_streak = MAX(best_answer_streak, ?)
                  WHERE id = ?`,
                 [
                   isWinner,
@@ -888,6 +889,7 @@ function registerGameEngine(io) {
                   st.saboteurStealthWins,
                   st.correctAccusations,
                   st.totalAccusations,
+                  p.bestAnswerStreak,
                   p.userId
                 ]
               );
@@ -1127,7 +1129,7 @@ function registerGameEngine(io) {
       if (!room || room.hostId !== playerId || room.phase !== 'LOBBY') return;
 
       if (room.players.length < 3) {
-        return ack && ack({ error: 'Need at least 3 players (add a Practice Bot or invite players)!' });
+        return ack && ack({ error: 'Need at least 3 players. Add a Practice Bot or ask more players to join with your room code.' });
       }
 
       const prompts = queryAll("SELECT id, type, text FROM prompts WHERE deck_id = ? AND type = 'text'", [

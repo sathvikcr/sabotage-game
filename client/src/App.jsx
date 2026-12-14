@@ -18,9 +18,6 @@ export default function App() {
   const [socket, setSocket] = useState(null);
   const [tab, setTab] = useState('play');
 
-  const initialRoomCode =
-    new URLSearchParams(window.location.search).get('room')?.toUpperCase() || '';
-
   const refreshProfile = useCallback(async () => {
     try {
       const data = await apiRequest('/api/auth/me');
@@ -135,7 +132,6 @@ export default function App() {
         <GameArena
           socket={socket}
           user={user}
-          initialRoomCode={initialRoomCode}
           onMatchFinished={refreshProfile}
         />
       )}
@@ -175,6 +171,10 @@ export default function App() {
               <div className="player-chip">
                 <span>Stealth Wins</span>
                 <strong className="mono">{user.saboteurStealthWins}</strong>
+              </div>
+              <div className="player-chip">
+                <span>Best Answer Streak</span>
+                <strong className="mono">{user.bestAnswerStreak}</strong>
               </div>
             </div>
           </div>

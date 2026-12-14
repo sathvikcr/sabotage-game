@@ -7,7 +7,8 @@ const router = express.Router();
 router.get('/', (req, res) => {
   const players = queryAll(`
     SELECT id, username, title, games_played, wins, total_score,
-           saboteur_rounds, saboteur_stealth_wins, correct_accusations, total_accusations
+           saboteur_rounds, saboteur_stealth_wins, correct_accusations, total_accusations,
+           best_answer_streak
     FROM users
     ORDER BY total_score DESC, wins DESC, games_played DESC
     LIMIT 25
@@ -21,6 +22,7 @@ router.get('/', (req, res) => {
     saboteurStealthWins: row.saboteur_stealth_wins,
     correctAccusations: row.correct_accusations,
     totalAccusations: row.total_accusations,
+    bestAnswerStreak: row.best_answer_streak,
     detectionAccuracy:
       row.total_accusations > 0
         ? Math.round((row.correct_accusations / row.total_accusations) * 100)
@@ -59,6 +61,14 @@ router.get('/', (req, res) => {
     LIMIT 1
   `);
 
+  const streakChampion = queryOne(`
+    SELECT username, best_answer_streak
+    FROM users
+    WHERE best_answer_streak > 0
+    ORDER BY best_answer_streak DESC, total_score DESC
+    LIMIT 1
+  `);
+
   const awards = {
     champion: champion
       ? { username: champion.username, totalScore: champion.total_score, wins: champion.wins }
@@ -82,6 +92,9 @@ router.get('/', (req, res) => {
       : null,
     mostActive: mostActive
       ? { username: mostActive.username, gamesPlayed: mostActive.games_played, wins: mostActive.wins }
+      : null,
+    streakChampion: streakChampion
+      ? { username: streakChampion.username, bestAnswerStreak: streakChampion.best_answer_streak }
       : null
   };
 

@@ -45,7 +45,7 @@ export default function LeaderboardAndDb() {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(215px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
             gap: 12
           }}
         >
@@ -145,6 +145,27 @@ export default function LeaderboardAndDb() {
               <div style={{ color: 'var(--muted)', fontSize: '0.88rem' }}>Unclaimed yet</div>
             )}
           </div>
+
+          <div
+            className="submission-card"
+            style={{ borderColor: '#e4ad43', background: '#fff1ce' }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#98601b', fontWeight: 700, fontSize: '0.82rem', marginBottom: 6 }}>
+              <Flame size={15} /> HOT STREAK
+            </div>
+            {leaderboard.awards?.streakChampion ? (
+              <>
+                <div style={{ fontSize: '1.15rem', fontWeight: 800 }}>
+                  {leaderboard.awards.streakChampion.username}
+                </div>
+                <div className="mono" style={{ fontSize: '0.82rem', color: 'var(--muted)', marginTop: 4 }}>
+                  {leaderboard.awards.streakChampion.bestAnswerStreak} Best Answers in a row
+                </div>
+              </>
+            ) : (
+              <div style={{ color: 'var(--muted)', fontSize: '0.88rem' }}>Unclaimed yet</div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -160,6 +181,7 @@ export default function LeaderboardAndDb() {
                   <th>Score</th>
                   <th>Wins</th>
                   <th>Detect %</th>
+                  <th>Best Streak</th>
                 </tr>
               </thead>
               <tbody>
@@ -172,11 +194,12 @@ export default function LeaderboardAndDb() {
                     <td className="mono">{p.totalScore}</td>
                     <td className="mono">{p.wins}</td>
                     <td className="mono">{p.detectionAccuracy}%</td>
+                    <td className="mono">{p.bestAnswerStreak}</td>
                   </tr>
                 ))}
                 {leaderboard.players.length === 0 && (
                   <tr>
-                    <td colSpan={5} style={{ color: 'var(--muted)' }}>
+                    <td colSpan={6} style={{ color: 'var(--muted)' }}>
                       No registered players yet.
                     </td>
                   </tr>
