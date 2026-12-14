@@ -9,6 +9,7 @@ import {
   Zap,
   Skull,
   Award,
+  Flame,
   ArrowRight,
   LogOut,
   Send,
@@ -384,7 +385,7 @@ export default function GameArena({ socket, user, initialRoomCode, onMatchFinish
               className="submission-card sabotaged"
               style={{ marginBottom: 14, padding: '12px 14px' }}
             >
-              <div style={{ fontWeight: 700, color: '#f472b6', fontSize: '0.84rem', marginBottom: 4 }}>
+              <div style={{ fontWeight: 700, color: '#8c3458', fontSize: '0.84rem', marginBottom: 4 }}>
                 SECRET SABOTEUR CONSTRAINT (BLEND IT IN NATURALLY!)
               </div>
               <div style={{ fontSize: '0.94rem' }}>{round.saboteurConstraint}</div>
@@ -395,13 +396,13 @@ export default function GameArena({ socket, user, initialRoomCode, onMatchFinish
             <div
               style={{
                 padding: 20,
-                background: '#0b1120',
+                background: '#fffdf8',
                 borderRadius: 12,
                 border: '1px solid var(--border)',
                 textAlign: 'center'
               }}
             >
-              <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#34d399' }}>
+              <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#147d66' }}>
                 Submission Locked In!
               </div>
               <p style={{ color: 'var(--muted)', marginBottom: 0 }}>
@@ -461,9 +462,9 @@ export default function GameArena({ socket, user, initialRoomCode, onMatchFinish
               {round.saboteurConstraint && (
                 <div
                   className="submission-card"
-                  style={{ marginBottom: 14, padding: '10px 14px', borderColor: 'rgba(236, 72, 153, 0.4)' }}
+                  style={{ marginBottom: 14, padding: '10px 14px', borderColor: '#e4a5b8' }}
                 >
-                  <span style={{ color: '#f472b6', fontWeight: 700, fontSize: '0.82rem' }}>
+                  <span style={{ color: '#8c3458', fontWeight: 700, fontSize: '0.82rem' }}>
                     Your Round Constraint:{' '}
                   </span>
                   <span style={{ fontSize: '0.88rem' }}>{round.saboteurConstraint}</span>
@@ -479,7 +480,7 @@ export default function GameArena({ socket, user, initialRoomCode, onMatchFinish
                     }`}
                     style={{
                       cursor: 'pointer',
-                      borderColor: item.isSelf && sabotageTargetId !== item.targetId ? 'rgba(34, 211, 238, 0.45)' : undefined
+                      borderColor: item.isSelf && sabotageTargetId !== item.targetId ? '#8bc8c5' : undefined
                     }}
                     onClick={() => {
                       setSabotageTargetId(item.targetId);
@@ -503,7 +504,7 @@ export default function GameArena({ socket, user, initialRoomCode, onMatchFinish
               {sabotageTargetId && (
                 <div style={{ paddingTop: 14, borderTop: '1px solid var(--border)' }}>
                   <div style={{ display: 'grid', gap: 10 }}>
-                    <label style={{ fontWeight: 700, color: '#f472b6' }}>
+                    <label style={{ fontWeight: 700, color: '#8c3458' }}>
                       Rewrite or Inject Chaos Into Their Answer:
                     </label>
                     <textarea
@@ -584,14 +585,14 @@ export default function GameArena({ socket, user, initialRoomCode, onMatchFinish
               style={{
                 marginBottom: 16,
                 padding: '12px 14px',
-                borderColor: 'rgba(34, 211, 238, 0.45)',
-                background: 'rgba(34, 211, 238, 0.06)',
+                borderColor: '#8bc8c5',
+                background: '#e5f5ef',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 10
               }}
             >
-              <Search size={17} color="#22d3ee" style={{ flexShrink: 0 }} />
+              <Search size={17} color="#087e8b" style={{ flexShrink: 0 }} />
               <div style={{ fontSize: '0.92rem' }}>{round.intelClue}</div>
             </div>
           )}
@@ -600,13 +601,13 @@ export default function GameArena({ socket, user, initialRoomCode, onMatchFinish
             <div
               style={{
                 padding: 20,
-                background: '#0b1120',
+                background: '#fffdf8',
                 borderRadius: 12,
                 textAlign: 'center',
                 border: '1px solid var(--border)'
               }}
             >
-              <strong style={{ color: '#34d399' }}>Votes Recorded!</strong> Waiting for remaining players...
+              <strong style={{ color: '#147d66' }}>Votes Recorded!</strong> Waiting for remaining players...
             </div>
           ) : (
             <div style={{ display: 'grid', gap: 18 }}>
@@ -781,7 +782,7 @@ export default function GameArena({ socket, user, initialRoomCode, onMatchFinish
                   <div
                     key={w.playerId}
                     className="submission-card"
-                    style={{ borderColor: 'rgba(16, 185, 129, 0.5)', background: 'rgba(16, 185, 129, 0.06)' }}
+                    style={{ borderColor: '#80c4a8', background: '#e4f4e8' }}
                   >
                     <div
                       style={{
@@ -800,6 +801,13 @@ export default function GameArena({ socket, user, initialRoomCode, onMatchFinish
                       <span className="pill pill-green mono">
                         {w.votes} {w.votes === 1 ? 'vote' : 'votes'} (+{w.votes * 100} pts)
                       </span>
+                      {round.reveal.streakBonuses[w.playerId] > 0 && (
+                        <span className="pill pill-streak">
+                          <Flame size={14} />
+                          {room.players.find((p) => p.id === w.playerId)?.answerStreak} in a row
+                          {' '}· +{round.reveal.streakBonuses[w.playerId]} pts
+                        </span>
+                      )}
                     </div>
                     <div style={{ fontSize: '0.96rem', lineHeight: 1.45 }}>{w.content}</div>
                   </div>
@@ -823,8 +831,14 @@ export default function GameArena({ socket, user, initialRoomCode, onMatchFinish
                       <span className="player-number-badge">#{p.playerNumber}</span>
                       <div>
                         <div style={{ fontWeight: 700 }}>{p.username}</div>
-                        <div style={{ fontSize: '0.78rem', color: '#34d399' }}>
+                        <div style={{ fontSize: '0.78rem', color: '#147d66' }}>
                           +{round.reveal.roundPoints[p.id] || 0} pts this round
+                        </div>
+                        <div className="streak-caption">
+                          <Flame size={13} />
+                          {p.answerStreak > 0
+                            ? `${p.answerStreak} round streak · best ${p.bestAnswerStreak}`
+                            : `Streak ended · best ${p.bestAnswerStreak}`}
                         </div>
                       </div>
                     </div>
@@ -865,6 +879,9 @@ export default function GameArena({ socket, user, initialRoomCode, onMatchFinish
                     <span className="player-number-badge">#{p.playerNumber}</span>
                     <div style={{ textAlign: 'left' }}>
                       <div style={{ fontWeight: 700 }}>{p.username}</div>
+                      <div className="streak-caption">
+                        <Flame size={13} /> Best streak: {p.bestAnswerStreak}
+                      </div>
                     </div>
                   </div>
                   <div className="mono" style={{ fontWeight: 800, fontSize: '1.2rem' }}>

@@ -11,6 +11,30 @@ process.env.DB_PATH = testDbPath;
 process.env.JWT_SECRET = 'smoke-test-secret';
 
 const { createApp } = require('../index');
+const { updateBestAnswerStreaks } = require('../game/streaks');
+
+function testBestAnswerStreaks() {
+  const players = [
+    { id: 'one', answerStreak: 0, bestAnswerStreak: 0 },
+    { id: 'two', answerStreak: 0, bestAnswerStreak: 0 },
+    { id: 'three', answerStreak: 0, bestAnswerStreak: 0 }
+  ];
+
+  let result = updateBestAnswerStreaks(players, { one: 2, two: 1, three: 0 });
+  assert.strictEqual(players[0].answerStreak, 1);
+  assert.strictEqual(result.bonuses.one, 0);
+
+  result = updateBestAnswerStreaks(players, { one: 2, two: 2, three: 0 });
+  assert.strictEqual(players[0].answerStreak, 2);
+  assert.strictEqual(result.bonuses.one, 50);
+  assert.strictEqual(players[1].answerStreak, 1);
+  assert.strictEqual(result.bonuses.two, 0);
+
+  updateBestAnswerStreaks(players, { one: 0, two: 0, three: 0 });
+  assert.strictEqual(players[0].answerStreak, 0);
+  assert.strictEqual(players[0].bestAnswerStreak, 2);
+  assert.strictEqual(players[1].answerStreak, 0);
+}
 
 function requestJson(port, method, urlPath, body, token) {
   return new Promise((resolve, reject) => {
@@ -46,6 +70,7 @@ function requestJson(port, method, urlPath, body, token) {
 }
 
 async function run() {
+  testBestAnswerStreaks();
   const { server } = await createApp();
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();

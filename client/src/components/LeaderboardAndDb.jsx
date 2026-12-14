@@ -28,7 +28,7 @@ export default function LeaderboardAndDb() {
     <div style={{ display: 'grid', gap: 16 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Trophy size={20} color="#22d3ee" />
+          <Trophy size={20} color="#087e8b" />
           <h1 style={{ margin: 0, fontSize: '1.35rem' }}>Global Leaderboard</h1>
         </div>
         <button type="button" className="btn btn-secondary" onClick={refresh} disabled={loading}>
@@ -38,7 +38,7 @@ export default function LeaderboardAndDb() {
 
       <div className="card">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-          <Award size={20} color="#f59e0b" />
+          <Award size={20} color="#b37a16" />
           <h2 style={{ margin: 0, fontSize: '1.15rem' }}>Hall of Fame — Party Awards</h2>
         </div>
 
@@ -52,11 +52,11 @@ export default function LeaderboardAndDb() {
           <div
             className="submission-card"
             style={{
-              borderColor: 'rgba(245, 158, 11, 0.45)',
-              background: 'rgba(245, 158, 11, 0.06)'
+              borderColor: '#e4ad43',
+              background: '#fff1ce'
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#fbbf24', fontWeight: 700, fontSize: '0.82rem', marginBottom: 6 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#98601b', fontWeight: 700, fontSize: '0.82rem', marginBottom: 6 }}>
               <Trophy size={15} /> OVERALL CHAMPION
             </div>
             {leaderboard.awards?.champion ? (
@@ -76,11 +76,11 @@ export default function LeaderboardAndDb() {
           <div
             className="submission-card"
             style={{
-              borderColor: 'rgba(236, 72, 153, 0.45)',
-              background: 'rgba(236, 72, 153, 0.06)'
+              borderColor: '#e4a5b8',
+              background: '#ffe9ee'
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#f472b6', fontWeight: 700, fontSize: '0.82rem', marginBottom: 6 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#8c3458', fontWeight: 700, fontSize: '0.82rem', marginBottom: 6 }}>
               <Skull size={15} /> SNEAKIEST SABOTEUR
             </div>
             {leaderboard.awards?.sneakiestSaboteur ? (
@@ -100,8 +100,8 @@ export default function LeaderboardAndDb() {
           <div
             className="submission-card"
             style={{
-              borderColor: 'rgba(34, 211, 238, 0.45)',
-              background: 'rgba(34, 211, 238, 0.06)'
+              borderColor: '#8bc8c5',
+              background: '#e4f4ef'
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--cyan)', fontWeight: 700, fontSize: '0.82rem', marginBottom: 6 }}>
@@ -125,11 +125,11 @@ export default function LeaderboardAndDb() {
           <div
             className="submission-card"
             style={{
-              borderColor: 'rgba(16, 185, 129, 0.45)',
-              background: 'rgba(16, 185, 129, 0.06)'
+              borderColor: '#80c4a8',
+              background: '#d7f1df'
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#34d399', fontWeight: 700, fontSize: '0.82rem', marginBottom: 6 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#11634f', fontWeight: 700, fontSize: '0.82rem', marginBottom: 6 }}>
               <Flame size={15} /> MOST ACTIVE
             </div>
             {leaderboard.awards?.mostActive ? (

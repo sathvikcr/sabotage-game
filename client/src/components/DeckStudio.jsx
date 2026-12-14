@@ -96,7 +96,7 @@ export default function DeckStudio({ user }) {
     <div className="grid-2">
       <div className="card">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
-          <BookOpen size={20} color="#22d3ee" />
+          <BookOpen size={20} color="#087e8b" />
           <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Prompt Decks ({decks.length})</h2>
         </div>
 
@@ -153,7 +153,7 @@ export default function DeckStudio({ user }) {
                   key={p.id}
                   style={{
                     padding: '8px 10px',
-                    background: '#0b1120',
+                    background: '#fffdf8',
                     borderRadius: 8,
                     border: '1px solid var(--border)',
                     display: 'flex',
@@ -173,7 +173,7 @@ export default function DeckStudio({ user }) {
 
             {selectedConstraints.length > 0 && (
               <div style={{ marginTop: 14 }}>
-                <div style={{ fontWeight: 700, fontSize: '0.88rem', marginBottom: 8, color: '#f9a8d4' }}>
+                <div style={{ fontWeight: 700, fontSize: '0.88rem', marginBottom: 8, color: '#8c3458' }}>
                   Custom Saboteur Constraints ({selectedConstraints.length})
                 </div>
                 <div style={{ display: 'grid', gap: 8 }}>
@@ -182,21 +182,21 @@ export default function DeckStudio({ user }) {
                       key={c.id}
                       style={{
                         padding: '8px 10px',
-                        background: '#0b1120',
+                        background: '#fffdf8',
                         borderRadius: 8,
-                        border: '1px solid rgba(236, 72, 153, 0.3)',
+                        border: '1px solid #e4a5b8',
                         fontSize: '0.85rem',
                         display: 'grid',
                         gap: 4
                       }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <ShieldAlert size={13} color="#ec4899" />
+                        <ShieldAlert size={13} color="#c34d72" />
                         <span>
                           <strong>Rule:</strong> {c.instruction}
                         </span>
                       </div>
-                      <div style={{ color: '#bae6fd', fontSize: '0.82rem' }}>
+                      <div style={{ color: '#087e8b', fontSize: '0.82rem' }}>
                         <strong>Hint:</strong> {c.clue}
                       </div>
                     </div>
@@ -218,9 +218,9 @@ export default function DeckStudio({ user }) {
         {status && (
           <div
             style={{
-              background: 'rgba(16, 185, 129, 0.14)',
-              border: '1px solid rgba(16, 185, 129, 0.4)',
-              color: '#a7f3d0',
+              background: '#d7f1df',
+              border: '1px solid #80c4a8',
+              color: '#11634f',
               padding: '10px 14px',
               borderRadius: 10,
               marginBottom: 12,
@@ -294,7 +294,7 @@ export default function DeckStudio({ user }) {
               key={idx}
               style={{
                 padding: 10,
-                background: '#0b1120',
+                background: '#f7eedc',
                 borderRadius: 10,
                 border: '1px solid var(--border)',
                 display: 'grid',
@@ -302,7 +302,7 @@ export default function DeckStudio({ user }) {
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#f9a8d4' }}>
+                <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#8c3458' }}>
                   Constraint #{idx + 1}
                 </span>
                 <button

@@ -1,5 +1,6 @@
 const { queryAll, queryOne, runTransaction, computeTitle } = require('../db');
 const { verifyToken } = require('../middleware/auth');
+const { updateBestAnswerStreaks } = require('./streaks');
 
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -478,6 +479,8 @@ function registerGameEngine(io) {
         isBot: p.isBot,
         connected: p.connected,
         score: p.score,
+        answerStreak: p.answerStreak,
+        bestAnswerStreak: p.bestAnswerStreak,
         isHost: p.id === room.hostId
       })),
       round: roundView,
@@ -726,6 +729,7 @@ function registerGameEngine(io) {
     let correctAccusations = 0;
     let totalAccusers = 0;
     const roundPoints = {};
+    let streakBonuses = {};
 
     for (const p of room.players) {
       bestVoteCounts[p.id] = 0;
@@ -754,6 +758,15 @@ function registerGameEngine(io) {
       roundPoints[authorId] += count * 100;
     }
 
+    const { maxVotes: maxBestVotes, bonuses } = updateBestAnswerStreaks(
+      room.players,
+      bestVoteCounts
+    );
+    streakBonuses = bonuses;
+    for (const p of room.players) {
+      roundPoints[p.id] += streakBonuses[p.id];
+    }
+
     const saboteurStats = room.playerStats[round.saboteurId];
     if (saboteurStats) saboteurStats.saboteurRounds += 1;
 
@@ -769,7 +782,6 @@ function registerGameEngine(io) {
     }
 
     round.bestVoteCounts = bestVoteCounts;
-    const maxBestVotes = Math.max(0, ...Object.values(bestVoteCounts));
     const winningAnswers =
       maxBestVotes > 0
         ? room.players
@@ -805,7 +817,8 @@ function registerGameEngine(io) {
         targetId && round.submissions[targetId] ? round.submissions[targetId].originalContent : null,
       sabotagedContent:
         targetId && round.submissions[targetId] ? round.submissions[targetId].finalContent : null,
-      roundPoints
+      roundPoints,
+      streakBonuses
     };
 
     room.phase = 'REVEAL';
@@ -987,7 +1000,9 @@ function registerGameEngine(io) {
               socketId: socket.id,
               isBot: false,
               connected: true,
-              score: 0
+              score: 0,
+              answerStreak: 0,
+              bestAnswerStreak: 0
             }
           ]
         };
@@ -1036,7 +1051,9 @@ function registerGameEngine(io) {
         socketId: socket.id,
         isBot: false,
         connected: true,
-        score: 0
+        score: 0,
+        answerStreak: 0,
+        bestAnswerStreak: 0
       });
       userToRoom.set(socket.user.id, cleanCode);
       socket.join(cleanCode);
@@ -1089,7 +1106,9 @@ function registerGameEngine(io) {
         socketId: null,
         isBot: true,
         connected: true,
-        score: 0
+        score: 0,
+        answerStreak: 0,
+        bestAnswerStreak: 0
       });
       broadcastRoom(room);
     });
@@ -1136,6 +1155,8 @@ function registerGameEngine(io) {
       room.playerStats = {};
       for (const p of room.players) {
         p.score = 0;
+        p.answerStreak = 0;
+        p.bestAnswerStreak = 0;
         room.playerStats[p.id] = {
           saboteurRounds: 0,
           saboteurStealthWins: 0,
@@ -1194,6 +1215,8 @@ function registerGameEngine(io) {
       room.matchSaved = false;
       for (const p of room.players) {
         p.score = 0;
+        p.answerStreak = 0;
+        p.bestAnswerStreak = 0;
       }
       broadcastRoom(room);
     });

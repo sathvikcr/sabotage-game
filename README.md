@@ -2,6 +2,8 @@
 
 A full-stack real-time multiplayer browser game built for **live Zoom demos** and the Final Project rubric. Players join 4-letter rooms on laptops or phones, answer text prompts or draw on an HTML5 Canvas, secretly sabotage one submission each round, vote on the funniest answer, and expose the Saboteur.
 
+Consecutive rounds with the most Best Answer votes build a **Hot Streak**. Tied top answers all count; a round without Best Answer votes resets the streak. Each win after the first adds a 50-point bonus, and the match podium shows each player's longest streak.
+
 ## Tech Stack
 - **Frontend:** React + Vite + HTML5 Canvas + `socket.io-client` (`client/`)
 - **Backend:** Node.js + Express + Socket.IO (`server/`)
