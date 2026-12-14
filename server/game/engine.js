@@ -1,6 +1,7 @@
 const { queryAll, queryOne, runTransaction, computeTitle } = require('../db');
 const { verifyToken } = require('../middleware/auth');
 const { updateBestAnswerStreaks } = require('./streaks');
+const { SABOTEUR_CONSTRAINTS, validateConstraint } = require('./constraints');
 
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -32,299 +33,6 @@ const BOT_TEXT_QUIPS = [
   'We promised the manager it would only take five minutes.',
   'Somehow a stray raccoon got blamed in the incident report.',
   'Wear a hoodie, nod slowly, and restart the router.'
-];
-
-const SABOTEUR_CONSTRAINTS = [
-  {
-    id: 'time_ref',
-    instruction: 'Naturally include a time of day or day of the week (e.g. midnight, Tuesday, 3am).',
-    clue: 'Intel Leak: The Saboteur hinted at timing, a schedule, or a deadline.',
-    botSamples: [
-      'I fixed it at 2am and immediately forgot how.',
-      'Monday mornings should honestly be illegal.',
-      'Everything works fine until Friday right before closing.'
-    ]
-  },
-  {
-    id: 'number_word',
-    instruction: 'Include a number (either digits like 42 or a word like two or zero).',
-    clue: 'Intel Leak: The Saboteur measured, counted, or quantified something.',
-    botSamples: [
-      'I tried three times and quietly walked away.',
-      'Give me zero responsibility and a full refund.',
-      '99 problems and every single one is a typo.'
-    ]
-  },
-  {
-    id: 'location',
-    instruction: 'Mention a place or room naturally (e.g. kitchen, campus, Mars, library).',
-    clue: 'Intel Leak: The Saboteur grounded their answer in a specific setting.',
-    botSamples: [
-      'Left my last brain cell somewhere in the library.',
-      'Moved to a quiet cabin in the woods to avoid this.',
-      'Even on Mars the Wi-Fi would probably be faster.'
-    ]
-  },
-  {
-    id: 'ing_verb',
-    instruction: 'Include an action word ending in "-ing" (e.g. running, pretending, hiding).',
-    clue: 'Intel Leak: The Saboteur described an ongoing habit or action.',
-    botSamples: [
-      'Just smiling and nodding until someone else fixes it.',
-      'Pretending to read the instructions works every time.',
-      'Currently hiding behind my laptop screen.'
-    ]
-  },
-  {
-    id: 'food_drink',
-    instruction: 'Casually mention any food or drink (e.g. coffee, pizza, bagel, tea).',
-    clue: 'Intel Leak: The Saboteur sneaked in an everyday comfort or craving.',
-    botSamples: [
-      'Fueled purely by iced coffee and poor decisions.',
-      'Bribed the entire group with lukewarm pizza.',
-      'My emotional support bagel is carrying me today.'
-    ]
-  },
-  {
-    id: 'question_tone',
-    instruction: 'Phrase part of your answer as a question (include a "?").',
-    clue: 'Intel Leak: The Saboteur sounded skeptical, unsure, or inquisitive.',
-    botSamples: [
-      'Wait, was I supposed to test that first?',
-      'Who approved this and why do they hate us?',
-      'Does ignoring the error message count as fixing it?'
-    ]
-  },
-  {
-    id: 'two_part',
-    instruction: 'Include a comma (",") separating two thoughts in your answer.',
-    clue: 'Intel Leak: The Saboteur contrasted or chained two thoughts together.',
-    botSamples: [
-      'Looked fine on paper, exploded immediately in real life.',
-      'Tried my best, somehow made it twice as bad.',
-      'No regrets, just mild panic.'
-    ]
-  },
-  {
-    id: 'short_punch',
-    instruction: 'Keep your entire answer to 5 words or fewer.',
-    clue: 'Intel Leak: The Saboteur chose brevity over detail.',
-    botSamples: [
-      'Blame the intern.',
-      'Nothing to see here.',
-      'It worked yesterday.'
-    ]
-  },
-  {
-    id: 'color_ref',
-    instruction: 'Naturally include a specific color (e.g. red, neon, blue, gold).',
-    clue: 'Intel Leak: The Saboteur slipped a visual shade into the details.',
-    botSamples: [
-      'A tiny red warning LED was all it took.',
-      'Nobody questioned why the whole screen turned bright green.',
-      'It looked sleek in matte black until the smoke came out.'
-    ]
-  },
-  {
-    id: 'animal_ref',
-    instruction: 'Work an animal or creature into your answer (e.g. cat, raccoon, pigeon).',
-    clue: 'Intel Leak: Something wild or living crept into the Saboteur’s story.',
-    botSamples: [
-      'A feral raccoon could have managed that rollout better.',
-      'Everyone scattered like startled pigeons when the bell rang.',
-      'My cat walked across the keyboard and actually improved it.'
-    ]
-  },
-  {
-    id: 'tech_device',
-    instruction: 'Mention a piece of hardware or gadget (e.g. router, toaster, earbuds).',
-    clue: 'Intel Leak: The Saboteur pointed at a physical device.',
-    botSamples: [
-      'Unplugging the router solved half of it and broke the rest.',
-      'Even my cheap wireless earbuds refused to connect to this.',
-      'The office printer jammed out of pure spite.'
-    ]
-  },
-  {
-    id: 'weather_nature',
-    instruction: 'Include a weather or nature word (e.g. rain, fog, thunder, wind).',
-    clue: 'Intel Leak: The Saboteur’s phrasing carried an outdoor forecast.',
-    botSamples: [
-      'Everything went sideways the second the afternoon rain started.',
-      'Walking into that room felt like stepping into heavy fog.',
-      'One gust of wind knocked the whole plan off the table.'
-    ]
-  },
-  {
-    id: 'role_person',
-    instruction: 'Reference a specific job or role (e.g. intern, boss, neighbor, barista).',
-    clue: 'Intel Leak: The Saboteur shifted focus onto a specific person’s role.',
-    botSamples: [
-      'Even the night janitor knew better than to touch that switch.',
-      'I let the new intern take the first swing at it.',
-      'My barista looked less confused than the project lead.'
-    ]
-  },
-  {
-    id: 'alliteration',
-    instruction: 'Use at least two consecutive words starting with the same letter.',
-    clue: 'Intel Leak: Listen closely for a subtle phonetic echo in one answer.',
-    botSamples: [
-      'Pure panic preceded the quiet pause.',
-      'Big budgets rarely beat basic common sense.',
-      'Sudden silence spread across the whole room.'
-    ]
-  },
-  {
-    id: 'past_tense_story',
-    instruction: 'Start your answer with a personal past-tense action ("I ...ed" or "We ...ed").',
-    clue: 'Intel Leak: The Saboteur framed their answer as a past memory.',
-    botSamples: [
-      'I trusted the defaults and immediately regretted it.',
-      'We ignored the weird clicking noise for three whole days.',
-      'I clicked confirm before finishing the first sentence.'
-    ]
-  },
-  {
-    id: 'exclamation_urgency',
-    instruction: 'End your answer with an exclamation mark (!) for emphasis.',
-    clue: 'Intel Leak: One player’s tone ended with extra urgency.',
-    botSamples: [
-      'Nobody told me the spare battery was decorative!',
-      'At least the fire alarm stayed quiet this time!',
-      'That should definitely not be smoking!'
-    ]
-  },
-  {
-    id: 'cost_money',
-    instruction: 'Mention money, a price, or a cost (e.g. $5, budget, pricey, free).',
-    clue: 'Intel Leak: Financial value or cost slipped into the Saboteur’s excuse.',
-    botSamples: [
-      'Paying extra for the fast version somehow made it slower.',
-      'You cannot expect luxury results on a zero-dollar budget.',
-      'Five bucks says nobody checks the backup.'
-    ]
-  },
-  {
-    id: 'body_part',
-    instruction: 'Include a body part naturally (e.g. eyes, hands, knee, ears).',
-    clue: 'Intel Leak: A human physical detail appeared in the Saboteur’s phrasing.',
-    botSamples: [
-      'Closed my eyes, pressed enter, and hoped for good news.',
-      'My hands were full so I used my elbow instead.',
-      'Everyone kept one eye on the door just in case.'
-    ]
-  },
-  {
-    id: 'clothing_wear',
-    instruction: 'Mention an item of clothing or accessory (e.g. hoodie, boots, glasses).',
-    clue: 'Intel Leak: The Saboteur mentioned something someone wears.',
-    botSamples: [
-      'Put on sunglasses indoors so nobody could see the panic.',
-      'Showing up in mismatched socks was the least of the problems.',
-      'Tucked the receipt in my jacket pocket and walked away.'
-    ]
-  },
-  {
-    id: 'sound_noise',
-    instruction: 'Describe a sound or noise (e.g. beep, whisper, rattle, buzz).',
-    clue: 'Intel Leak: You can almost hear the clue hidden in the Saboteur’s answer.',
-    botSamples: [
-      'It gave one sad little beep before shutting down forever.',
-      'A faint rattling noise from the vent explained everything.',
-      'Only a low buzz remained after the lights flickered.'
-    ]
-  },
-  {
-    id: 'sleep_fatigue',
-    instruction: 'Reference sleep, tiredness, or dreams (e.g. nap, yawn, wide awake).',
-    clue: 'Intel Leak: Energy levels or rest played into the Saboteur’s alibi.',
-    botSamples: [
-      'A twenty-minute power nap solved more than the meeting did.',
-      'Running on pure willpower and zero sleep makes anything seem smart.',
-      'Honestly felt like a fever dream from start to finish.'
-    ]
-  },
-  {
-    id: 'transit_vehicle',
-    instruction: 'Mention travel, transit, or a vehicle (e.g. bus, bike, subway, traffic).',
-    clue: 'Intel Leak: Motion or getting around was woven into the Saboteur’s answer.',
-    botSamples: [
-      'Stuck in traffic watching everyone else argue in the chat.',
-      'Missed the last train trying to wrap that up neatly.',
-      'It handled like a shopping cart with one square wheel.'
-    ]
-  },
-  {
-    id: 'superlative_est',
-    instruction: 'Use an "-est" superlative word (e.g. worst, fastest, weirdest, loudest).',
-    clue: 'Intel Leak: The Saboteur pushed something to an extreme.',
-    botSamples: [
-      'Easily the strangest shortcut anyone has ever defended.',
-      'That was the slowest progress bar in recorded history.',
-      'Picked the safest option and still ended up lost.'
-    ]
-  },
-  {
-    id: 'parenthetical_aside',
-    instruction: 'Include a short side note inside parentheses (like this).',
-    clue: 'Intel Leak: Look closely at how one answer tucks away an extra thought.',
-    botSamples: [
-      'Everything went smoothly (if you skip the middle part).',
-      'We followed every rule (except the annoying ones).',
-      'It is completely fixed now (until someone opens it).'
-    ]
-  },
-  {
-    id: 'hyphenated_phrase',
-    instruction: 'Use at least one hyphenated compound word (e.g. half-baked, last-minute).',
-    clue: 'Intel Leak: Two words tied closely together mark the Saboteur’s style.',
-    botSamples: [
-      'A last-minute tweak turned a minor glitch into art.',
-      'Built on pure duct-tape engineering and optimism.',
-      'Nobody likes a half-finished plan on a tight schedule.'
-    ]
-  },
-  {
-    id: 'emotion_feeling',
-    instruction: 'Name a clear emotion or mood (e.g. calm, panicked, proud, awkward).',
-    clue: 'Intel Leak: Feelings surfaced subtly inside one player’s text.',
-    botSamples: [
-      'Felt weirdly proud even though nothing actually worked.',
-      'The silence afterward was deep, awkward, and unforgettable.',
-      'Kept smiling calmly while everything quietly fell apart.'
-    ]
-  },
-  {
-    id: 'plural_team_we',
-    instruction: 'Speak as a group using "we", "us", or "our" instead of "I".',
-    clue: 'Intel Leak: The Saboteur hid behind collective blame.',
-    botSamples: [
-      'We all agreed never to speak of this again.',
-      'Our standards dropped steadily after the first setback.',
-      'Nobody warned us that the button was permanent.'
-    ]
-  },
-  {
-    id: 'imperative_command',
-    instruction: 'Write your answer as direct advice starting with a verb (e.g. "Never...", "Always...", "Hide...").',
-    clue: 'Intel Leak: The Saboteur issued instructions instead of an explanation.',
-    botSamples: [
-      'Blame the default settings and walk out briskly.',
-      'Always keep a spare excuse ready before testing anything.',
-      'Never ask a question if you already dislike the answer.'
-    ]
-  },
-  {
-    id: 'quoted_words',
-    instruction: 'Put one word or short phrase in quotation marks.',
-    clue: 'Intel Leak: Someone leaned on air-quotes to dodge full responsibility.',
-    botSamples: [
-      'Called it a "temporary workaround" three winters ago.',
-      'The manual described this step as "mostly harmless."',
-      'Assured everyone it was "officially tested" before leaving.'
-    ]
-  }
 ];
 
 const BOT_SABOTAGE_SUFFIXES = [
@@ -426,19 +134,17 @@ function registerGameEngine(io) {
 
       let sabotageTargets = [];
       if (room.phase === 'SABOTAGE' && isSaboteur) {
-        sabotageTargets = Object.entries(round.submissions).map(([pid, sub], idx) => {
-          const owner = room.players.find((p) => p.id === pid);
-          const isSelf = pid === viewerPlayerId;
-          return {
-            targetId: pid,
-            isSelf,
-            label: isSelf
-              ? 'Your Answer (Self-Sabotage)'
-              : `${owner ? owner.username : `Answer ${String.fromCharCode(65 + idx)}`}'s Answer`,
-            type: round.prompt.type,
-            content: sub.originalContent
-          };
-        });
+        sabotageTargets = Object.entries(round.submissions)
+          .filter(([pid]) => pid !== viewerPlayerId)
+          .map(([pid, sub], idx) => {
+            const owner = room.players.find((p) => p.id === pid);
+            return {
+              targetId: pid,
+              label: `${owner ? owner.username : `Answer ${String.fromCharCode(65 + idx)}`}'s Answer`,
+              type: round.prompt.type,
+              content: sub.originalContent
+            };
+          });
       }
 
       roundView = {
@@ -546,6 +252,7 @@ function registerGameEngine(io) {
       submissions: {},
       sabotage: null,
       sabotageSkipped: false,
+      saboteurFailedConstraint: false,
       displayOrder: [],
       votes: {},
       bestVoteCounts: {},
@@ -571,18 +278,32 @@ function registerGameEngine(io) {
     startPhaseTimer(room, room.submitSeconds, () => enterSabotagePhase(room));
   }
 
-  function recordSubmission(room, playerId, content) {
+  function recordSubmission(room, playerId, content, ack) {
     const round = room.currentRound;
-    if (!round || room.phase !== 'SUBMITTING') return;
-    if (round.submissions[playerId]) return;
+    if (!round || room.phase !== 'SUBMITTING') {
+      return ack && ack({ error: 'Submissions are closed for this phase.' });
+    }
+    if (round.submissions[playerId]) {
+      return ack && ack({ ok: true });
+    }
 
     const cleanContent = String(content).trim().slice(0, 240);
-    if (!cleanContent) return;
+    if (!cleanContent) {
+      return ack && ack({ error: 'Answer cannot be empty.' });
+    }
+
+    if (playerId === round.saboteurId) {
+      const check = validateConstraint(round.constraint, cleanContent);
+      if (!check.valid) {
+        return ack && ack({ error: check.reason || 'Answer must follow your Saboteur constraint.' });
+      }
+    }
 
     round.submissions[playerId] = {
       originalContent: cleanContent,
       finalContent: cleanContent
     };
+    ack && ack({ ok: true });
 
     if (Object.keys(round.submissions).length >= room.players.length) {
       clearRoomTimer(room);
@@ -595,6 +316,10 @@ function registerGameEngine(io) {
   function enterSabotagePhase(room) {
     const round = room.currentRound;
     if (!round) return;
+
+    if (!round.submissions[round.saboteurId]) {
+      round.saboteurFailedConstraint = true;
+    }
 
     // Fill missing submissions with funny defaults so everyone is represented
     for (const p of room.players) {
@@ -610,7 +335,7 @@ function registerGameEngine(io) {
     room.phase = 'SABOTAGE';
     broadcastRoom(room);
 
-    // If Saboteur is a bot, auto-sabotage, self-sabotage, or lay low after 2.5s
+    // If Saboteur is a bot, auto-sabotage another player or lay low after 2.5s
     const saboteurPlayer = room.players.find((p) => p.id === round.saboteurId);
     if (saboteurPlayer && saboteurPlayer.isBot) {
       setTimeout(() => {
@@ -618,11 +343,6 @@ function registerGameEngine(io) {
         const roll = Math.random();
         if (roll < 0.25) {
           skipSabotage(room, saboteurPlayer.id);
-          return;
-        }
-        if (roll < 0.45) {
-          const decoy = BOT_TEXT_QUIPS[Math.floor(Math.random() * BOT_TEXT_QUIPS.length)];
-          applySabotage(room, saboteurPlayer.id, saboteurPlayer.id, decoy);
           return;
         }
         const candidates = Object.keys(round.submissions).filter((id) => id !== saboteurPlayer.id);
@@ -640,6 +360,7 @@ function registerGameEngine(io) {
     const round = room.currentRound;
     if (!round || room.phase !== 'SABOTAGE') return;
     if (playerId !== round.saboteurId) return;
+    if (targetId === playerId) return;
     if (!round.submissions[targetId]) return;
 
     const cleanAltered = String(alteredContent).trim().slice(0, 260);
@@ -772,7 +493,7 @@ function registerGameEngine(io) {
 
     const saboteurCaught =
       totalAccusers > 0 && correctAccusations >= Math.ceil(totalAccusers / 2);
-    if (!saboteurCaught) {
+    if (!saboteurCaught && !round.saboteurFailedConstraint) {
       roundPoints[round.saboteurId] += 200;
       if (saboteurStats) saboteurStats.saboteurStealthWins += 1;
     }
@@ -807,7 +528,7 @@ function registerGameEngine(io) {
       correctAccusations,
       totalAccusers,
       sabotageSkipped: Boolean(round.sabotageSkipped || !round.sabotage),
-      isSelfSabotage: Boolean(targetId && targetId === round.saboteurId),
+      saboteurFailedConstraint: Boolean(round.saboteurFailedConstraint),
       constraintClue: round.constraint ? round.constraint.clue : null,
       winningAnswers,
       targetId,
@@ -1171,11 +892,22 @@ function registerGameEngine(io) {
       ack && ack({ ok: true });
     });
 
-    socket.on('game:submit', ({ content } = {}) => {
+    socket.on('game:check_constraint', ({ content } = {}, ack) => {
+      if (typeof ack !== 'function') return;
       const code = userToRoom.get(socket.user.id);
       const room = rooms.get(code);
-      if (!room) return;
-      recordSubmission(room, playerId, content);
+      const round = room && room.currentRound;
+      if (!round || room.phase !== 'SUBMITTING' || round.saboteurId !== playerId) {
+        return ack({ valid: true, checkable: false, reason: null });
+      }
+      return ack(validateConstraint(round.constraint, content));
+    });
+
+    socket.on('game:submit', ({ content } = {}, ack) => {
+      const code = userToRoom.get(socket.user.id);
+      const room = rooms.get(code);
+      if (!room) return ack && ack({ error: 'Not currently in a room.' });
+      recordSubmission(room, playerId, content, ack);
     });
 
     socket.on('game:sabotage', ({ targetId, alteredContent } = {}) => {

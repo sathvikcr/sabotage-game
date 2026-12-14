@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Users,
   Play,
@@ -12,11 +12,14 @@ import {
   LogOut,
   Send,
   EyeOff,
-  Search
+  Search,
+  CheckCircle2,
+  AlertCircle
 } from 'lucide-react';
 import { apiRequest } from '../api';
+import PlayerOverview from './PlayerOverview';
 
-export default function GameArena({ socket, user, onMatchFinished }) {
+export default function GameArena({ socket, user, profileMatches = [], onMatchFinished }) {
   const [room, setRoom] = useState(null);
   const [timeLeft, setTimeLeft] = useState(0);
   const [decks, setDecks] = useState([]);
@@ -26,10 +29,16 @@ export default function GameArena({ socket, user, onMatchFinished }) {
 
   // Submitting state
   const [textAnswer, setTextAnswer] = useState('');
+  const [submitError, setSubmitError] = useState('');
+  const [constraintStatus, setConstraintStatus] = useState(null);
+  const [roundBanner, setRoundBanner] = useState(null);
+  const prevRoundKeyRef = useRef('');
+  const bannerTimerRef = useRef(null);
 
   // Sabotage state
   const [sabotageTargetId, setSabotageTargetId] = useState('');
   const [sabotageText, setSabotageText] = useState('');
+  const [chaosJoltKey, setChaosJoltKey] = useState(0);
 
   // Voting state
   const [bestPick, setBestPick] = useState('');
@@ -52,19 +61,43 @@ export default function GameArena({ socket, user, onMatchFinished }) {
         setRoom(null);
         setTimeLeft(0);
         setError('');
+        setSubmitError('');
+        setConstraintStatus(null);
+        setRoundBanner(null);
+        prevRoundKeyRef.current = '';
         return;
       }
       setRoom(nextRoom);
       setTimeLeft(nextRoom.timeLeft || 0);
       setError('');
 
-      if (nextRoom.phase === 'SUBMITTING') {
+      const nextRoundKey = nextRoom.round
+        ? `${nextRoom.phase}:${nextRoom.round.roundNumber}`
+        : nextRoom.phase;
+
+      if (nextRoom.phase === 'SUBMITTING' && prevRoundKeyRef.current !== nextRoundKey) {
         setTextAnswer('');
+        setSubmitError('');
+        setConstraintStatus(null);
         setSabotageTargetId('');
         setSabotageText('');
         setBestPick('');
         setAccusePick('');
+        if (nextRoom.round) {
+          if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
+          setRoundBanner({
+            roundNumber: nextRoom.round.roundNumber,
+            totalRounds: nextRoom.round.totalRounds,
+            isSaboteur: nextRoom.round.isSaboteur
+          });
+          bannerTimerRef.current = setTimeout(() => {
+            setRoundBanner(null);
+          }, 3400);
+        }
+      } else if (nextRoom.phase !== 'SUBMITTING') {
+        setRoundBanner(null);
       }
+      prevRoundKeyRef.current = nextRoundKey;
       if (nextRoom.phase === 'GAME_OVER' && onMatchFinished) {
         onMatchFinished();
       }
@@ -80,8 +113,30 @@ export default function GameArena({ socket, user, onMatchFinished }) {
     return () => {
       socket.off('room:state', handleState);
       socket.off('room:tick', handleTick);
+      if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
     };
   }, [socket, onMatchFinished]);
+
+  useEffect(() => {
+    if (!socket || !room || room.phase !== 'SUBMITTING') return;
+    if (!room.round || !room.round.isSaboteur || room.round.hasSubmitted) return;
+    if (!textAnswer.trim()) {
+      setConstraintStatus(null);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      socket.emit('game:check_constraint', { content: textAnswer }, (res) => {
+        if (!cancelled && res) setConstraintStatus(res);
+      });
+    }, 120);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [socket, room, textAnswer]);
 
   const myPlayerId = `u_${user.id}`;
   const isHost = room && room.hostId === myPlayerId;
@@ -105,60 +160,64 @@ export default function GameArena({ socket, user, onMatchFinished }) {
   // Landing View: Create or Join a Room
   if (!room) {
     return (
-      <div className="grid-2">
-        <div className="card">
-          <h2 style={{ margin: '0 0 8px' }}>Host a Live Match</h2>
-          <p style={{ color: 'var(--muted)', fontSize: '0.92rem', marginTop: 0 }}>
-            Create a room, then share its 4-letter code with your players.
-          </p>
+      <div style={{ display: 'grid', gap: 20 }}>
+        <div className="layout-split">
+          <div className="card">
+            <h2 style={{ margin: '0 0 8px' }}>Host a Live Match</h2>
+            <p style={{ color: 'var(--muted)', fontSize: '0.92rem', marginTop: 0 }}>
+              Create a room, then share its 4-letter code with your players.
+            </p>
 
-          {error && <div className="error-banner">{error}</div>}
+            {error && <div className="error-banner">{error}</div>}
 
-          <div style={{ display: 'grid', gap: 12 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '0.84rem', color: 'var(--muted)', marginBottom: 6 }}>
-                Select Prompt Deck
-              </label>
-              <select
-                className="select"
-                value={createDeckId}
-                onChange={(e) => setCreateDeckId(e.target.value)}
-              >
-                {decks.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.title} ({d.prompt_count} prompts)
-                  </option>
-                ))}
-              </select>
+            <div style={{ display: 'grid', gap: 12 }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.84rem', color: 'var(--muted)', marginBottom: 6 }}>
+                  Select Prompt Deck
+                </label>
+                <select
+                  className="select"
+                  value={createDeckId}
+                  onChange={(e) => setCreateDeckId(e.target.value)}
+                >
+                  {decks.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.title} ({d.prompt_count} prompts)
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <button type="button" className="btn btn-primary" onClick={handleCreateRoom}>
+                <Play size={16} /> Create Game Room
+              </button>
             </div>
+          </div>
 
-            <button type="button" className="btn btn-primary" onClick={handleCreateRoom}>
-              <Play size={16} /> Create Game Room
-            </button>
+          <div className="card">
+            <h2 style={{ margin: '0 0 8px' }}>Join with a Room Code</h2>
+            <p style={{ color: 'var(--muted)', fontSize: '0.92rem', marginTop: 0 }}>
+              Ask the host for the 4-letter code shown in their lobby, then enter it here.
+            </p>
+
+            <form onSubmit={handleJoinRoom} style={{ display: 'grid', gap: 12 }}>
+              <input
+                className="input mono"
+                style={{ textTransform: 'uppercase', fontSize: '1.25rem', letterSpacing: '0.15em' }}
+                placeholder="ABCD"
+                maxLength={4}
+                value={joinCode}
+                onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                required
+              />
+              <button type="submit" className="btn btn-accent">
+                <Users size={16} /> Join Room
+              </button>
+            </form>
           </div>
         </div>
 
-        <div className="card">
-          <h2 style={{ margin: '0 0 8px' }}>Join with a Room Code</h2>
-          <p style={{ color: 'var(--muted)', fontSize: '0.92rem', marginTop: 0 }}>
-            Ask the host for the 4-letter code shown in their lobby, then enter it here.
-          </p>
-
-          <form onSubmit={handleJoinRoom} style={{ display: 'grid', gap: 12 }}>
-            <input
-              className="input mono"
-              style={{ textTransform: 'uppercase', fontSize: '1.25rem', letterSpacing: '0.15em' }}
-              placeholder="ABCD"
-              maxLength={4}
-              value={joinCode}
-              onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-              required
-            />
-            <button type="submit" className="btn btn-accent">
-              <Users size={16} /> Join Room
-            </button>
-          </form>
-        </div>
+        <PlayerOverview user={user} recentMatches={profileMatches} />
       </div>
     );
   }
@@ -229,7 +288,7 @@ export default function GameArena({ socket, user, onMatchFinished }) {
 
       {/* LOBBY PHASE */}
       {room.phase === 'LOBBY' && (
-        <div className="grid-2">
+        <div className="layout-split phase-animate">
           <div className="card">
             <div style={{ textAlign: 'center', marginBottom: 16 }}>
               <div className="room-code-box">{room.code}</div>
@@ -319,10 +378,14 @@ export default function GameArena({ socket, user, onMatchFinished }) {
           </div>
 
           <div className="card">
-            <h3 style={{ margin: '0 0 12px' }}>Agents in Lobby ({room.players.length})</h3>
+            <h3 style={{ margin: '0 0 12px' }}>Players in Lobby ({room.players.length})</h3>
             <div style={{ display: 'grid', gap: 8 }}>
-              {room.players.map((p) => (
-                <div key={p.id} className="player-chip">
+              {room.players.map((p, idx) => (
+                <div
+                  key={p.id}
+                  className="player-chip podium-row"
+                  style={{ animationDelay: `${idx * 45}ms` }}
+                >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <span className="player-number-badge">#{p.playerNumber}</span>
                     <div>
@@ -350,14 +413,33 @@ export default function GameArena({ socket, user, onMatchFinished }) {
         </div>
       )}
 
+      {/* ACTIVE ROUND STAGE + LIVE STANDINGS SIDEBAR */}
+      {room.phase !== 'LOBBY' && room.phase !== 'GAME_OVER' && (
+        <div className="arena-grid">
+          <div style={{ display: 'grid', gap: 16 }}>
+      {roundBanner && room.phase === 'SUBMITTING' && (
+        <div
+          key={`banner-${roundBanner.roundNumber}`}
+          className="round-intro-banner"
+        >
+          <div>
+            <div className="mono" style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--muted)' }}>
+              ROUND STARTING
+            </div>
+            <div className="display-font" style={{ fontSize: '1.35rem', fontWeight: 700 }}>
+              Round {roundBanner.roundNumber} of {roundBanner.totalRounds} Begins
+            </div>
+          </div>
+          <span className="pill pill-cyan mono">WRITE YOUR ANSWER</span>
+        </div>
+      )}
+
       {/* SUBMITTING PHASE */}
       {room.phase === 'SUBMITTING' && round && (
-        <div className={`card ${round.isSaboteur ? 'card-sabotage' : ''}`}>
+        <div key={`sub-${round.roundNumber}`} className="card phase-animate">
           <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-            <span className={`pill ${round.isSaboteur ? 'pill-pink' : 'pill-cyan'}`}>
-              {round.isSaboteur
-                ? 'SECRET ROLE: YOU ARE THE SABOTEUR THIS ROUND!'
-                : 'ROLE: LOYAL AGENT — SUBMIT YOUR BEST ANSWER'}
+            <span className="pill pill-cyan">
+              ANSWER THE PROMPT
             </span>
             <span className="pill">
               Submitted: {round.submittedCount} / {room.players.length}
@@ -372,14 +454,40 @@ export default function GameArena({ socket, user, onMatchFinished }) {
               style={{ marginBottom: 14, padding: '12px 14px' }}
             >
               <div style={{ fontWeight: 700, color: '#8c3458', fontSize: '0.84rem', marginBottom: 4 }}>
-                SECRET SABOTEUR CONSTRAINT (BLEND IT IN NATURALLY!)
+                SECRET SABOTEUR CONSTRAINT (REQUIRED TO SUBMIT!)
               </div>
               <div style={{ fontSize: '0.94rem' }}>{round.saboteurConstraint}</div>
+              {!round.hasSubmitted && constraintStatus && constraintStatus.checkable && (
+                <div
+                  style={{
+                    marginTop: 8,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    color: constraintStatus.valid ? '#147d66' : '#9f1239'
+                  }}
+                >
+                  {constraintStatus.valid ? (
+                    <>
+                      <CheckCircle2 size={15} /> Constraint met! Ready to submit.
+                    </>
+                  ) : (
+                    <>
+                      <AlertCircle size={15} /> {constraintStatus.reason}
+                    </>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
+          {submitError && <div className="error-banner">{submitError}</div>}
+
           {round.hasSubmitted ? (
             <div
+              className="action-lock-in"
               style={{
                 padding: 20,
                 background: '#fffdf8',
@@ -388,11 +496,11 @@ export default function GameArena({ socket, user, onMatchFinished }) {
                 textAlign: 'center'
               }}
             >
-              <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#147d66' }}>
-                Submission Locked In!
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: '1.1rem', fontWeight: 700, color: 'var(--success)' }}>
+                <CheckCircle2 size={20} /> Submission Locked In!
               </div>
               <p style={{ color: 'var(--muted)', marginBottom: 0 }}>
-                Waiting for remaining agents ({round.submittedCount}/{room.players.length})...
+                Waiting for remaining players ({round.submittedCount}/{room.players.length})...
               </p>
             </div>
           ) : (
@@ -400,7 +508,10 @@ export default function GameArena({ socket, user, onMatchFinished }) {
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!textAnswer.trim()) return;
-                socket.emit('game:submit', { content: textAnswer });
+                setSubmitError('');
+                socket.emit('game:submit', { content: textAnswer }, (res) => {
+                  if (res && res.error) setSubmitError(res.error);
+                });
               }}
               style={{ display: 'grid', gap: 12 }}
             >
@@ -410,7 +521,10 @@ export default function GameArena({ socket, user, onMatchFinished }) {
                 maxLength={240}
                 placeholder="Type something hilarious before the timer hits zero..."
                 value={textAnswer}
-                onChange={(e) => setTextAnswer(e.target.value)}
+                onChange={(e) => {
+                  setTextAnswer(e.target.value);
+                  if (submitError) setSubmitError('');
+                }}
                 required
               />
               <div>
@@ -425,7 +539,7 @@ export default function GameArena({ socket, user, onMatchFinished }) {
 
       {/* SABOTAGE PHASE */}
       {room.phase === 'SABOTAGE' && round && (
-        <div className={`card ${round.isSaboteur ? 'card-sabotage' : ''}`}>
+        <div key={`sab-${round.roundNumber}`} className={`card phase-animate ${round.isSaboteur ? 'card-sabotage' : ''}`}>
           {round.isSaboteur ? (
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 10 }}>
@@ -442,7 +556,7 @@ export default function GameArena({ socket, user, onMatchFinished }) {
               </div>
               <h2 style={{ margin: '0 0 8px' }}>Pick an Answer to Tamper With (Or Skip)</h2>
               <p style={{ color: 'var(--muted)', marginTop: 0 }}>
-                Alter another player&apos;s answer, rewrite your own to hide your tell, or lay low without sabotaging anyone.
+                Alter another player&apos;s answer, or lay low without sabotaging anyone.
               </p>
 
               {round.saboteurConstraint && (
@@ -461,13 +575,10 @@ export default function GameArena({ socket, user, onMatchFinished }) {
                 {round.sabotageTargets.map((item) => (
                   <div
                     key={item.targetId}
-                    className={`submission-card ${
+                    className={`submission-card interactive ${
                       sabotageTargetId === item.targetId ? 'sabotaged' : ''
                     }`}
-                    style={{
-                      cursor: 'pointer',
-                      borderColor: item.isSelf && sabotageTargetId !== item.targetId ? '#8bc8c5' : undefined
-                    }}
+                    style={{ cursor: 'pointer' }}
                     onClick={() => {
                       setSabotageTargetId(item.targetId);
                       setSabotageText(item.content);
@@ -477,7 +588,7 @@ export default function GameArena({ socket, user, onMatchFinished }) {
                       style={{
                         fontWeight: 700,
                         marginBottom: 8,
-                        color: item.isSelf ? '#f472b6' : 'var(--cyan)'
+                        color: 'var(--cyan)'
                       }}
                     >
                       {item.label}
@@ -488,7 +599,11 @@ export default function GameArena({ socket, user, onMatchFinished }) {
               </div>
 
               {sabotageTargetId && (
-                <div style={{ paddingTop: 14, borderTop: '1px solid var(--border)' }}>
+                <div
+                  key={`${sabotageTargetId}-${chaosJoltKey}`}
+                  className={`slide-down-panel ${chaosJoltKey > 0 ? 'chaos-jolt' : ''}`}
+                  style={{ paddingTop: 14, borderTop: '1px solid var(--border)' }}
+                >
                   <div style={{ display: 'grid', gap: 10 }}>
                     <label style={{ fontWeight: 700, color: '#8c3458' }}>
                       Rewrite or Inject Chaos Into Their Answer:
@@ -504,9 +619,10 @@ export default function GameArena({ socket, user, onMatchFinished }) {
                       <button
                         type="button"
                         className="btn btn-secondary"
-                        onClick={() =>
-                          setSabotageText((prev) => `${prev} (also I deleted the database)`)
-                        }
+                        onClick={() => {
+                          setSabotageText((prev) => `${prev} (also I deleted the database)`);
+                          setChaosJoltKey((k) => k + 1);
+                        }}
                       >
                         <Zap size={15} /> Quick Chaos Append
                       </button>
@@ -544,7 +660,7 @@ export default function GameArena({ socket, user, onMatchFinished }) {
 
       {/* VOTING PHASE */}
       {room.phase === 'VOTING' && round && (
-        <div className="card">
+        <div key={`vote-${round.roundNumber}`} className="card phase-animate">
           <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
             <span className="pill pill-cyan">VOTING PHASE</span>
             <span className="pill">
@@ -585,6 +701,7 @@ export default function GameArena({ socket, user, onMatchFinished }) {
 
           {round.hasVoted ? (
             <div
+              className="action-lock-in"
               style={{
                 padding: 20,
                 background: '#fffdf8',
@@ -593,7 +710,10 @@ export default function GameArena({ socket, user, onMatchFinished }) {
                 border: '1px solid var(--border)'
               }}
             >
-              <strong style={{ color: '#147d66' }}>Votes Recorded!</strong> Waiting for remaining players...
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: 'var(--success)', fontWeight: 700 }}>
+                <CheckCircle2 size={18} /> Votes Recorded!
+              </div>{' '}
+              <span style={{ color: 'var(--muted)' }}>Waiting for remaining players...</span>
             </div>
           ) : (
             <div style={{ display: 'grid', gap: 18 }}>
@@ -607,7 +727,9 @@ export default function GameArena({ socket, user, onMatchFinished }) {
                     return (
                       <div
                         key={item.authorId}
-                        className={`submission-card ${bestPick === item.authorId ? 'selected' : ''}`}
+                        className={`submission-card ${!isMine ? 'interactive' : ''} ${
+                          bestPick === item.authorId ? 'selected' : ''
+                        }`}
                         style={{
                           opacity: isMine ? 0.55 : 1,
                           cursor: isMine ? 'not-allowed' : 'pointer'
@@ -636,8 +758,8 @@ export default function GameArena({ socket, user, onMatchFinished }) {
                         <button
                           key={p.id}
                           type="button"
-                          className={`btn ${
-                            accusePick === p.id ? 'btn-accent' : 'btn-secondary'
+                          className={`btn accuse-btn ${
+                            accusePick === p.id ? 'btn-accent selected' : 'btn-secondary'
                           }`}
                           onClick={() => setAccusePick(p.id)}
                         >
@@ -670,7 +792,7 @@ export default function GameArena({ socket, user, onMatchFinished }) {
 
       {/* REVEAL PHASE */}
       {room.phase === 'REVEAL' && round && round.reveal && (
-        <div style={{ display: 'grid', gap: 16 }}>
+        <div key={`rev-${round.roundNumber}`} className="phase-animate" style={{ display: 'grid', gap: 16 }}>
           <div className="card card-sabotage">
             <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
               <div>
@@ -680,8 +802,10 @@ export default function GameArena({ socket, user, onMatchFinished }) {
                 </h2>
                 <p style={{ margin: 0, color: 'var(--muted)' }}>
                   {round.reveal.saboteurCaught
-                    ? `Busted! ${round.reveal.correctAccusations}/${round.reveal.totalAccusers} agents spotted them (+150 pts each).`
-                    : `Got away with it! Only ${round.reveal.correctAccusations}/${round.reveal.totalAccusers} guessed right (+200 Stealth Bonus!).`}
+                    ? `Busted! ${round.reveal.correctAccusations}/${round.reveal.totalAccusers} players spotted them (+150 pts each).`
+                    : round.reveal.saboteurFailedConstraint
+                      ? `Undetected (${round.reveal.correctAccusations}/${round.reveal.totalAccusers} guessed right), but ran out of time on their constraint — +200 Stealth Bonus forfeited!`
+                      : `Got away with it! Only ${round.reveal.correctAccusations}/${round.reveal.totalAccusers} guessed right (+200 Stealth Bonus!).`}
                 </p>
               </div>
 
@@ -718,22 +842,20 @@ export default function GameArena({ socket, user, onMatchFinished }) {
                   borderTop: '1px solid var(--border)'
                 }}
               >
-                <div style={{ fontWeight: 700, marginBottom: 10, color: 'var(--cyan)', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <span>
-                    Sabotage Target: Player #{round.reveal.targetNumber} ({round.reveal.targetName})&apos;s Submission (Before vs. After)
-                  </span>
-                  {round.reveal.isSelfSabotage && (
-                    <span className="pill pill-pink">SELF-SABOTAGE</span>
-                  )}
+                <div style={{ fontWeight: 700, marginBottom: 10, color: 'var(--cyan)' }}>
+                  Sabotage Target: Player #{round.reveal.targetNumber} ({round.reveal.targetName})&apos;s Submission (Before vs. After)
                 </div>
                 <div className="grid-2">
-                  <div className="submission-card">
+                  <div className="submission-card action-lock-in">
                     <div className="pill pill-green" style={{ marginBottom: 8 }}>
                       ORIGINAL
                     </div>
                     <div>{round.reveal.originalContent}</div>
                   </div>
-                  <div className="submission-card sabotaged">
+                  <div
+                    className="submission-card sabotaged action-lock-in"
+                    style={{ animationDelay: '140ms' }}
+                  >
                     <div className="pill pill-pink" style={{ marginBottom: 8 }}>
                       SABOTAGED
                     </div>
@@ -837,59 +959,158 @@ export default function GameArena({ socket, user, onMatchFinished }) {
           </div>
         </div>
       )}
-
-      {/* GAME OVER PODIUM */}
-      {room.phase === 'GAME_OVER' && (
-        <div className="card" style={{ textAlign: 'center' }}>
-          <div className="pill pill-green" style={{ marginBottom: 10 }}>
-            <Award size={15} /> MATCH COMPLETE
           </div>
-          <h2 style={{ fontSize: '2rem', margin: '6px 0 18px' }}>Final Podium</h2>
 
-          <div style={{ maxWidth: 520, margin: '0 auto 20px', display: 'grid', gap: 10 }}>
-            {[...room.players]
-              .sort((a, b) => b.score - a.score)
-              .map((p, idx) => (
-                <div
-                  key={p.id}
-                  className="player-chip"
-                  style={{
-                    borderColor: idx === 0 ? 'var(--warning)' : 'var(--border)',
-                    background: idx === 0 ? 'rgba(245, 158, 11, 0.12)' : 'var(--surface-2)'
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <span className="mono" style={{ fontWeight: 800, fontSize: '1.1rem' }}>
-                      #{idx + 1}
-                    </span>
-                    <span className="player-number-badge">#{p.playerNumber}</span>
-                    <div style={{ textAlign: 'left' }}>
-                      <div style={{ fontWeight: 700 }}>{p.username}</div>
-                      <div className="streak-caption">
-                        <Flame size={13} /> Best streak: {p.bestAnswerStreak}
+          <aside className="card" style={{ padding: 16 }}>
+            <h3 style={{ margin: '0 0 12px', fontSize: '1rem' }}>Live Standings</h3>
+            <div style={{ display: 'grid', gap: 8 }}>
+              {[...room.players]
+                .sort((a, b) => b.score - a.score || a.playerNumber - b.playerNumber)
+                .map((p) => (
+                  <div key={p.id} className="player-chip" style={{ padding: '8px 10px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                      <span className="player-number-badge">#{p.playerNumber}</span>
+                      <div style={{ minWidth: 0 }}>
+                        <div
+                          style={{
+                            fontWeight: 700,
+                            fontSize: '0.88rem',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap'
+                          }}
+                        >
+                          {p.username}
+                          {p.id === myPlayerId ? ' (You)' : ''}
+                        </div>
+                        {p.answerStreak > 1 && (
+                          <div className="streak-caption" style={{ marginTop: 1 }}>
+                            <Flame size={12} /> {p.answerStreak} streak
+                          </div>
+                        )}
                       </div>
                     </div>
+                    <strong className="mono" style={{ fontSize: '0.9rem' }}>
+                      {p.score}
+                    </strong>
                   </div>
-                  <div className="mono" style={{ fontWeight: 800, fontSize: '1.2rem' }}>
-                    {p.score} pts
-                  </div>
-                </div>
-              ))}
-          </div>
-
-          {isHost ? (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => socket.emit('room:reset')}
-            >
-              Play Again (Return to Lobby)
-            </button>
-          ) : (
-            <p style={{ color: 'var(--muted)' }}>Waiting for host to start a rematch...</p>
-          )}
+                ))}
+            </div>
+          </aside>
         </div>
       )}
+
+      {/* GAME OVER PODIUM */}
+      {room.phase === 'GAME_OVER' && (() => {
+        const sortedPlayers = [...room.players].sort(
+          (a, b) => b.score - a.score || a.playerNumber - b.playerNumber
+        );
+        const topScore = sortedPlayers[0] ? sortedPlayers[0].score : 0;
+        const winners = sortedPlayers.filter((p) => topScore > 0 && p.score === topScore);
+        const myRank = sortedPlayers.findIndex((p) => p.id === myPlayerId) + 1;
+        const isWinner = Boolean(me && topScore > 0 && me.score === topScore);
+        const isTie = winners.length > 1;
+        const confettiColors = ['#d94f1c', '#f59e0b', '#1b7346', '#186258', '#a6221e'];
+
+        return (
+          <div className={`card endgame-card ${isWinner ? 'endgame-win' : 'endgame-lose'}`}>
+            {isWinner && (
+              <div className="confetti-layer" aria-hidden="true">
+                {Array.from({ length: 16 }).map((_, i) => (
+                  <span
+                    key={i}
+                    className="confetti-piece"
+                    style={{
+                      left: `${4 + i * 6}%`,
+                      background: confettiColors[i % confettiColors.length],
+                      animationDelay: `${(i % 5) * 0.18}s`,
+                      animationDuration: `${1.8 + (i % 4) * 0.25}s`
+                    }}
+                  />
+                ))}
+              </div>
+            )}
+
+            <div className={`trophy-pop ${isWinner ? 'win' : 'lose'}`}>
+              {isWinner ? <Award size={30} /> : <Skull size={28} />}
+            </div>
+
+            <div>
+              <span className={`pill ${isWinner ? 'pill-green' : 'pill-pink'}`} style={{ marginBottom: 8 }}>
+                {isWinner
+                  ? isTie
+                    ? 'CO-CHAMPION — MATCH COMPLETE'
+                    : 'VICTORY — MATCH CHAMPION'
+                  : `DEFEAT — FINISHED #${myRank || sortedPlayers.length}`}
+              </span>
+            </div>
+
+            <h2 style={{ fontSize: '2.1rem', margin: '6px 0 6px' }}>
+              {isWinner
+                ? isTie
+                  ? 'Tied for First Place!'
+                  : 'You Outplayed the Room!'
+                : 'Better Luck Next Sabotage'}
+            </h2>
+            <p style={{ color: 'var(--muted)', margin: '0 0 20px', fontSize: '0.94rem' }}>
+              {isWinner
+                ? `Top score: ${topScore} pts across ${room.totalRounds} rounds.`
+                : me && topScore > me.score
+                  ? `Finished ${topScore - me.score} pts behind ${winners[0]?.username || '1st place'}.`
+                  : 'All players tied at 0 pts.'}
+            </p>
+
+            <div style={{ maxWidth: 540, margin: '0 auto 22px', display: 'grid', gap: 10 }}>
+              {sortedPlayers.map((p, idx) => {
+                const rowIsWinner = topScore > 0 && p.score === topScore;
+                const rowIsMe = p.id === myPlayerId;
+                return (
+                  <div
+                    key={p.id}
+                    className="player-chip podium-row"
+                    style={{
+                      animationDelay: `${idx * 90}ms`,
+                      borderColor: rowIsWinner ? '#e2a23b' : rowIsMe ? 'var(--primary)' : 'var(--border)',
+                      background: rowIsWinner ? '#fff3d6' : 'var(--surface-2)'
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <span className="mono" style={{ fontWeight: 800, fontSize: '1.1rem' }}>
+                        #{idx + 1}
+                      </span>
+                      <span className="player-number-badge">#{p.playerNumber}</span>
+                      <div style={{ textAlign: 'left' }}>
+                        <div style={{ fontWeight: 700 }}>
+                          {p.username}
+                          {rowIsMe ? ' (You)' : ''}
+                        </div>
+                        <div className="streak-caption">
+                          <Flame size={13} /> Best streak: {p.bestAnswerStreak}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="mono" style={{ fontWeight: 800, fontSize: '1.2rem' }}>
+                      {p.score} pts
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {isHost ? (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => socket.emit('room:reset')}
+              >
+                Play Again (Return to Lobby)
+              </button>
+            ) : (
+              <p style={{ color: 'var(--muted)' }}>Waiting for host to start a rematch...</p>
+            )}
+          </div>
+        );
+      })()}
     </div>
   );
 }

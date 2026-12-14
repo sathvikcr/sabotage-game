@@ -53,6 +53,7 @@ async function initDb(customPath) {
       correct_accusations INTEGER NOT NULL DEFAULT 0,
       total_accusations INTEGER NOT NULL DEFAULT 0,
       best_answer_streak INTEGER NOT NULL DEFAULT 0,
+      settings_json TEXT NOT NULL DEFAULT '{}',
       created_at TEXT NOT NULL
     );
 
@@ -103,6 +104,9 @@ async function initDb(customPath) {
   const userColumns = queryAll('PRAGMA table_info(users)');
   if (!userColumns.some((column) => column.name === 'best_answer_streak')) {
     db.run('ALTER TABLE users ADD COLUMN best_answer_streak INTEGER NOT NULL DEFAULT 0');
+  }
+  if (!userColumns.some((column) => column.name === 'settings_json')) {
+    db.run("ALTER TABLE users ADD COLUMN settings_json TEXT NOT NULL DEFAULT '{}'");
   }
 
   seedDefaultDecks();
