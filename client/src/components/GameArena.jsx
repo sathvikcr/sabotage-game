@@ -387,7 +387,6 @@ export default function GameArena({ socket, user, profileMatches = [], onMatchFi
                   style={{ animationDelay: `${idx * 45}ms` }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <span className="player-number-badge">#{p.playerNumber}</span>
                     <div>
                       <div style={{ fontWeight: 700 }}>
                         {p.username}{' '}
@@ -903,7 +902,6 @@ export default function GameArena({ socket, user, profileMatches = [], onMatchFi
                       }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span className="player-number-badge">#{w.playerNumber}</span>
                         <strong>{w.username}&apos;s Answer Won!</strong>
                       </div>
                       <span className="pill pill-green mono">
@@ -936,7 +934,6 @@ export default function GameArena({ socket, user, profileMatches = [], onMatchFi
                 .map((p) => (
                   <div key={p.id} className="player-chip">
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <span className="player-number-badge">#{p.playerNumber}</span>
                       <div>
                         <div style={{ fontWeight: 700 }}>{p.username}</div>
                         <div style={{ fontSize: '0.78rem', color: '#147d66' }}>
@@ -969,7 +966,6 @@ export default function GameArena({ socket, user, profileMatches = [], onMatchFi
                 .map((p) => (
                   <div key={p.id} className="player-chip" style={{ padding: '8px 10px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                      <span className="player-number-badge">#{p.playerNumber}</span>
                       <div style={{ minWidth: 0 }}>
                         <div
                           style={{
@@ -1078,7 +1074,6 @@ export default function GameArena({ socket, user, profileMatches = [], onMatchFi
                       <span className="mono" style={{ fontWeight: 800, fontSize: '1.1rem' }}>
                         #{idx + 1}
                       </span>
-                      <span className="player-number-badge">#{p.playerNumber}</span>
                       <div style={{ textAlign: 'left' }}>
                         <div style={{ fontWeight: 700 }}>
                           {p.username}
